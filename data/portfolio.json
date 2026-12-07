@@ -1,6 +1,6 @@
 {
   "_help": "Backup copy — edit the media kit in the dashboard (shubhkaprateek.com/admin → Media kit), not here. Written by make ship.",
-  "updated": "November 2026",
+  "updated": "December 2026",
   "tagline": "24M+ Organic Reach | Couple Content | Gifting & Surprises",
   "intro": "We're Shubhi & Prateek — a married couple posting a reel every day about our life, games, and gifting each other everything from Marvel merch to the weirdest gadgets on the internet.",
   "organic": "100% organic — no paid boosts, no ads, no giveaways.",
@@ -8,7 +8,7 @@
     {
       "value": "34M+",
       "label": "Reach",
-      "note": "in the last 30 days"
+      "note": "in the last 60 days"
     },
     {
       "value": "9M+",
@@ -16,12 +16,12 @@
       "note": "on 2 reels"
     },
     {
-      "value": "",
+      "value": " 120K",
       "label": "Average reach",
       "note": "last 10 posts"
     },
     {
-      "value": "",
+      "value": "4%",
       "label": "Engagement rate",
       "note": "last 10 posts"
     },
@@ -125,7 +125,7 @@
   "packages": [
     {
       "name": "Option 1 — Basic Reel Collaboration",
-      "price": "₹3,000",
+      "price": "₹3,500",
       "items": [
         "1 Instagram Collaborative Reel",
         "1 Instagram Story with brand mention"
@@ -133,32 +133,32 @@
     },
     {
       "name": "Option 2 — Reel Collaboration",
-      "price": "₹3,500",
+      "price": "₹6000",
       "items": [
         "1 Instagram Collaborative Reel",
         "2 Instagram Stories with brand mention",
         "Raw footage shared via Google Drive (brand to provide the Drive link)",
-        "3-month advertising usage rights"
+        "Unlimited advertising usage rights"
       ]
     },
     {
       "name": "Option 3 — Featured Brand Collaboration",
-      "price": "₹4,000",
+      "price": "₹7,000",
       "items": [
         "1 Instagram Collaborative Reel",
-        "5 Instagram Stories with brand mention",
+        "4 Instagram Stories with brand mention",
         "Organic shoutouts in our community",
         "Brand addition on our website",
         "Featured section on our website for 2 weeks — seen by 1,000+ visitors a day",
         "Raw footage shared via Google Drive (brand to provide the Drive link)",
-        "3-month advertising usage rights"
+        "Unlimited advertising usage rights"
       ]
     }
   ],
   "privatePackages": [
     {
       "name": "After-live pitch",
-      "price": "",
+      "price": "₹4,000",
       "items": [
         "Add brand as collaborator on the reel",
         "Change links to the brand's product",
@@ -173,7 +173,7 @@
     "title": "Barter",
     "price": "Product only",
     "items": [
-      "Only for products worth ₹10,000 or more",
+      "Only for products worth ₹12,000 or more",
       "Deliverables discussed based on the product"
     ]
   },
@@ -261,27 +261,42 @@
     "No loud or overly promotional messaging.",
     "Content will focus on authentic couple moments, gifting, and surprises.",
     "Product gifting is separate from the collaboration fee.",
-    "Advertising usage rights are valid for 3 months from the date of content delivery.",
     "Any additional deliverables or extended usage rights can be discussed separately.",
     "We do not guarantee any specific reach, views, engagement, impressions, or conversions.",
-    "No refunds or additional deliverables will be provided based on content performance."
+    "No refunds or additional deliverables will be provided based on content performance.",
+    "50% when we share the first draft / trial reel, and 50% after the reel goes live."
   ],
-  "terms": [
-    {
-      "title": "Payment",
-      "text": "50% when we share the first draft / trial reel, and 50% after the reel goes live."
-    },
-    {
-      "title": "Timeline",
-      "text": "Agreed with you during our conversation — it depends on the product and the idea."
-    }
-  ],
+  "terms": [],
   "contact": {
     "email": "shubhkaprateek412@gmail.com",
     "instagram": "shubhkaprateek",
     "note": "Tell us about your product — we reply within a day."
   },
   "brandCollabs": [
+    {
+      "brand": "Toujoo",
+      "code": "DgnAnzgvfC0",
+      "views": "",
+      "cover": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/cover-DgnAnzgvfC0.jpg"
+    },
+    {
+      "brand": "Tac Tow",
+      "code": "DghBdaivNhX",
+      "views": "",
+      "cover": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/cover-DghBdaivNhX.jpg"
+    },
+    {
+      "brand": "Quackapo",
+      "code": "DgZoLP_SGvK",
+      "views": "",
+      "cover": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/cover-DgZoLP_SGvK.jpg"
+    },
+    {
+      "brand": "SleepyHead",
+      "code": "DgSgah_SRjf",
+      "views": "",
+      "cover": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/cover-DgSgah_SRjf.jpg"
+    },
     {
       "brand": "Jellico",
       "code": "DgRfIWWyRLR",
@@ -370,6 +385,22 @@
   ],
   "brands": [
     {
+      "name": "Toujoo",
+      "link": "https://www.instagram.com/toujootoys/"
+    },
+    {
+      "name": "Tac Tow",
+      "link": "https://www.instagram.com/tactow.in/"
+    },
+    {
+      "name": "Quackapo",
+      "link": "https://www.instagram.com/quackapo/"
+    },
+    {
+      "name": "SleepyHead",
+      "link": "https://www.instagram.com/sleepyheadhq/"
+    },
+    {
       "name": "Jellico",
       "link": "https://www.instagram.com/jellico_in/"
     },
@@ -412,10 +443,6 @@
   ],
   "current": [
     {
-      "name": "SleepyHead",
-      "link": "https://www.instagram.com/sleepyheadhq/"
-    },
-    {
       "name": "Ocean Bloom Books",
       "link": "https://www.instagram.com/oceanbloombooks/"
     },
@@ -440,20 +467,8 @@
       "link": "https://www.instagram.com/legendoftoys/"
     },
     {
-      "name": "Tac Tow",
-      "link": "https://www.instagram.com/tactow.in/"
-    },
-    {
-      "name": "Toujoo",
-      "link": "https://www.instagram.com/toujootoys/"
-    },
-    {
       "name": "KartDriftz",
       "link": ""
-    },
-    {
-      "name": "Quackapo",
-      "link": "https://www.instagram.com/quackapo/"
     },
     {
       "name": "Samvardhan Mart",
