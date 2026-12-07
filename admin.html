@@ -287,10 +287,10 @@
   const SOURCES = { brand: "They reached out", us: "We reached out" };
   const srcOf = e => e.source === "us" ? "us" : "brand";
   // deal type: Collab (a reel on our page) or UGC (videos for the brand's own page)
-  const TYPES = { collab: "🎬 Collab", campaign: "📣 Campaign", ugc: "📹 UGC", shoutout: "📢 Shoutout" };
-  const TYPE_SHORT = { collab: "Collab", campaign: "Campaign", ugc: "UGC", shoutout: "Shoutout" };
+  const TYPES = { collab: "🎬 Collab", campaign: "📣 Campaign", ugc: "📹 UGC", shoutout: "📢 Shoutout", pr: "📦 PR" };
+  const TYPE_SHORT = { collab: "Collab", campaign: "Campaign", ugc: "UGC", shoutout: "Shoutout", pr: "PR" };
   const typeOf = e => TYPES[e.deal_type] ? e.deal_type : /^UGC/i.test(e.package || "") ? "ugc" : "collab";
-  const TYPE_PILL = { campaign: "background:#fdeee0;color:#8a4a12", ugc: "background:#e8f0fe;color:#1a4fa3", shoutout: "background:#f3e8fd;color:#5b2a8a" };
+  const TYPE_PILL = { campaign: "background:#fdeee0;color:#8a4a12", ugc: "background:#e8f0fe;color:#1a4fa3", shoutout: "background:#f3e8fd;color:#5b2a8a", pr: "background:#e6f6f1;color:#17614a" };
   const typeBadge = e => typeOf(e) !== "collab" ? `<span class="pill" style="${TYPE_PILL[typeOf(e)]}">${TYPE_SHORT[typeOf(e)]}</span> ` : "";
   const typeSelect = cur => `<label>Deal type<select name="deal_type">${Object.entries(TYPES).map(([k, t]) => `<option value="${k}" ${k === cur ? "selected" : ""}>${t}</option>`).join("")}</select></label>`;
   const typeChips = (cur, attr, n) => `<div class="row">${[["all", "All types"], ...Object.entries(TYPES)].map(([k, t]) => `<button class="chip ${cur === k ? "on" : ""}" ${attr}="${k}">${t}${n ? " " + n(k) : ""}</button>`).join("")}</div>`;
