@@ -45,6 +45,12 @@ Saving there is **not** a deployment: the website reads the database live and sh
 - Tracked buy links: `shubhkaprateek.com/go/<product id>` (counted for the brand pages).
 - Tracked brand links: `shubhkaprateek.com/go/<brand code>` (e.g. `/go/blix?from=bio`) → the brand's page. Set it in the dashboard: Brands → the brand → Edit brand → **Their page** (empty = their website, else Instagram). The code is fixed the first time and survives renames. Clicks show on their brand page ("Visits to your page"), on the dashboard's Brands list + brand page, and their product pages get a "More from <brand>" link (counted as `from=product`).
 
+## Deal terms & signing
+
+Open a deal in **/admin** and use **Terms & agreement** to write or prefill the terms, save a reusable template, and generate a private link for the brand. The brand can open the link, enter a typed name, check the agreement box, and submit. The signature, time, IP address, and browser details are saved against the deal and appear in its history. Generating a replacement expires the previous unsigned link.
+
+The link itself grants access; it does not verify the signer’s identity. Share it directly with the intended contact.
+
 ## Categories & settings
 
 - Categories are edited in the dashboard (Categories page). How they work: a tree. Top-level entries are the tabs (order = file order); `sub` lists the sub-categories that appear as a second row when that tab is picked:

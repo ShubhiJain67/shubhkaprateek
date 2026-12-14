@@ -26,6 +26,7 @@ async function tables(env) {
       brand TEXT, email TEXT, package TEXT, product_link TEXT, message TEXT, price TEXT, payment TEXT, product_value TEXT,
       shoot_by TEXT, post_by TEXT, contact TEXT, notes TEXT, product_ids TEXT, reel_code TEXT)`),
     env.STATS.prepare("CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, enquiry_id INTEGER, at TEXT, text TEXT)"),
+    env.STATS.prepare("CREATE TABLE IF NOT EXISTS agreements (id INTEGER PRIMARY KEY AUTOINCREMENT, enquiry_id INTEGER NOT NULL, token_hash TEXT NOT NULL UNIQUE, token TEXT NOT NULL, terms TEXT NOT NULL, snapshot TEXT NOT NULL, created TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1, signed_name TEXT, signed_at TEXT, signed_ip TEXT, signed_ua TEXT)"),
     // content ideas: quick notes of reel / video ideas, for any of your accounts
     env.STATS.prepare("CREATE TABLE IF NOT EXISTS ideas (id INTEGER PRIMARY KEY AUTOINCREMENT, created TEXT, updated TEXT, text TEXT, account TEXT, status TEXT, link TEXT, notes TEXT, type TEXT)")
   ]);
@@ -92,9 +93,10 @@ async function onEnquiry(req, env, h) {
 
 // ---------------------------------------------------------------- the dashboard's API
 export async function adminHttp(req, env, url, h) {
-  if (url.pathname !== "/admin/api" && url.pathname !== "/enquiry") return null;
+  if (url.pathname !== "/admin/api" && url.pathname !== "/enquiry" && url.pathname !== "/terms/api") return null;
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(env) });
   if (url.pathname === "/enquiry") return req.method === "POST" ? onEnquiry(req, env, h) : json(env, { error: "POST only" }, 405);
+  if (url.pathname === "/terms/api") return req.method === "POST" ? agreementPublic(req, env) : json(env, { error: "POST only" }, 405);
   if (!env.ADMIN_PASSCODE || req.headers.get("X-Passcode") !== env.ADMIN_PASSCODE)
     return json(env, { error: env.ADMIN_PASSCODE ? "wrong passcode" : "no passcode set" }, 401);
   if (!env.STATS) return json(env, { error: "The database (STATS) isn't connected." }, 503);
@@ -126,6 +128,7 @@ async function load(env, h) {
   const [products, reels, categories, featured, brands] = await Promise.all([store.readProducts(env), store.readReels(env), store.readCategories(env), store.getFeatured(env), store.readBrands(env)]);
   const enquiries = (await env.STATS.prepare("SELECT * FROM enquiries ORDER BY id DESC").all()).results || [];
   const events = (await env.STATS.prepare("SELECT * FROM events ORDER BY id DESC LIMIT 2000").all()).results || [];
+  const agreements = (await env.STATS.prepare("SELECT id, enquiry_id, terms, snapshot, created, active, signed_name, signed_at, signed_ip, signed_ua, token FROM agreements ORDER BY id DESC").all()).results || [];
   const ideas = await readIdeas(env);
   enquiries.forEach(e => { try { e.product_ids = JSON.parse(e.product_ids || "[]"); } catch { e.product_ids = []; } });
   const kit = await kitFile(env, h);
@@ -155,7 +158,29 @@ async function load(env, h) {
   const featuredPlan = await store.getSetting(env, "featuredPlan", []);
   let clicks = {}; try { clicks = await brandClicks(env); } catch (e) { console.error(e); }   // clicks on each brand's tracked link
   for (const b of Object.values(brands)) b.clicks = clicks[b.dbId] || { all: 0, d7: 0, d30: 0, from: {} };
-  return { products, reels, categories, featured, brands, enquiries, events, packages, ideas, kit, kitAuto, featuredPlan };
+  const agreementTemplate = await store.getSetting(env, "agreementTemplate", "");
+  for (const a of agreements) a.url = a.active && a.token ? `${env.SITE_URL || "https://shubhkaprateek.com"}/terms.html?t=${a.token}` : "";
+  return { products, reels, categories, featured, brands, enquiries, events, agreements, agreementTemplate, packages, ideas, kit, kitAuto, featuredPlan };
+}
+// Private terms use random bearer links. Admin responses may retrieve an active token for copying; the public endpoint looks it up by its SHA-256 hash.
+const tokenHash = async token => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token))), b => b.toString(16).padStart(2, "0")).join("");
+async function agreementPublic(req, env) {
+  await tables(env);
+  let a; try { a = await req.json(); } catch { return json(env, { error: "bad request" }, 400); }
+  const token = String(a.token || "");
+  if (!/^[A-Za-z0-9_-]{40,60}$/.test(token)) return json(env, { error: "This terms link is invalid or expired." }, 404);
+  const row = await env.STATS.prepare("SELECT id, terms, snapshot, created, signed_name, signed_at FROM agreements WHERE token_hash = ? AND active = 1").bind(await tokenHash(token)).first();
+  if (!row) return json(env, { error: "This terms link is invalid or expired." }, 404);
+  if (a.action === "view") return json(env, { agreement: row });
+  if (a.action !== "sign") return json(env, { error: "Unknown action" }, 400);
+  const name = String(a.name || "").trim().replace(/\s+/g, " ").slice(0, 160);
+  if (!name || a.agree !== true) return json(env, { error: "Enter your full name and confirm that you agree to the terms." }, 400);
+  if (row.signed_at) return json(env, { error: "These terms have already been signed." }, 409);
+  const at = now(), ip = String(req.headers.get("CF-Connecting-IP") || "").slice(0, 100), ua = String(req.headers.get("User-Agent") || "").slice(0, 500);
+  const result = await env.STATS.prepare("UPDATE agreements SET signed_name = ?, signed_at = ?, signed_ip = ?, signed_ua = ? WHERE id = ? AND signed_at IS NULL AND active = 1").bind(name, at, ip, ua, row.id).run();
+  if (!result.meta?.changes) return json(env, { error: "These terms have already been signed." }, 409);
+  await env.STATS.prepare("INSERT INTO events (enquiry_id, at, text) SELECT enquiry_id, ?, ? FROM agreements WHERE id = ?").bind(at, `Terms signed by ${name}`, row.id).run();
+  return json(env, { ok: true, signedName: name, signedAt: at });
 }
 const readIdeas = async env => (await env.STATS.prepare("SELECT * FROM ideas ORDER BY id DESC").all()).results || [];
 
@@ -205,6 +230,24 @@ async function run(a, env, h) {
 
   if (op === "load") return load(env, h);
 
+  if (op === "agreement.template.save") {
+    const text = clip(a.text, 20000).trim();
+    await store.setSetting(env, "agreementTemplate", text);
+    return load(env, h);
+  }
+  if (op === "agreement.create") {
+    const e = await getEnquiry(env, a.id); if (!e) throw new Error("That deal is gone");
+    const terms = clip(a.terms, 20000).trim(); if (!terms) throw new Error("Add the terms before generating a link");
+    const bytes = crypto.getRandomValues(new Uint8Array(32));
+    let binary = ""; for (const b of bytes) binary += String.fromCharCode(b);
+    const token = btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+    const created = now(), snapshot = { brand: e.brand || "", email: e.email || "", package: e.package || "", deal_type: e.deal_type || "", price: e.price || "", payment: e.payment || "" };
+    await env.STATS.prepare("UPDATE agreements SET active = 0 WHERE enquiry_id = ? AND active = 1").bind(e.id).run();
+    const r = await env.STATS.prepare("INSERT INTO agreements (enquiry_id, token_hash, token, terms, snapshot, created, active) VALUES (?, ?, ?, ?, ?, ?, 1)").bind(e.id, await tokenHash(token), token, terms, JSON.stringify(snapshot), created).run();
+    await logEvent(env, e.id, "Terms link generated");
+    const site = env.SITE_URL || "https://shubhkaprateek.com";
+    return { ...(await load(env, h)), agreementUrl: `${site}/terms.html?t=${token}`, agreementId: r.meta?.last_row_id };
+  }
   // ---- enquiries / deals
   if (op === "enquiry.add" || op === "enquiry.update") {
     const p = a.patch || {};

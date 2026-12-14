@@ -411,6 +411,7 @@
 
   // ---------- views
   let ideaFilter = "open", ideaType = "all", ideaEdit = null;
+  let agreementShareUrl = null;
   let navOpen = false, view = "enquiries", filter = "all", subFilter = "all", typeFilter = "all", moneyType = "all", srcFilter = "all", moneyRange = "30", moneyFrom = "", moneyTo = "", editCard = new Set(), q = "", openId = null, editing = null, reelEdit = null;
   const go = (v, id = null) => { navOpen = false; view = v; openId = id; editing = null; reelEdit = null; editCard = new Set(); location.hash = v + (id != null ? "/" + id : ""); render(); window.scrollTo(0, 0); };
   window.addEventListener("hashchange", () => { const [v, id] = location.hash.slice(1).split("/"); if (v && v !== view + "") { view = v; openId = id || null; render(); } });
@@ -482,6 +483,12 @@
       <div class="split">
         <section class="card" data-fold="deal"><div class="between"><h2>The deal</h2>${editBtn("deal")}</div>
         ${editCard.has("deal") ? dealForm(e, prods, pk) : dealView(e, prods)}</section>
+        ${(() => { const docs = (D.agreements || []).filter(a => +a.enquiry_id === e.id); const base = D.agreementTemplate || ""; const defaults = { brand: e.brand || "", package: e.package || "", price: e.price || "", payment: e.payment || "", deal_type: TYPE_SHORT[typeOf(e)] || "", email: e.email || "" }; const draft = base.replace(/\{\{(brand|package|price|payment|deal_type|email)\}\}/g, (_, k) => defaults[k]); const shared = agreementShareUrl && docs[0] && docs[0].id === agreementShareUrl.id ? agreementShareUrl.url : ((docs.find(a => a.active) || {}).url || ""); return `<section class="card"><div class="between"><h2>📄 Terms &amp; agreement</h2>${docs.some(a => a.signed_at) ? `<span class="pill s-live">Signed ✓</span>` : docs.length ? `<span class="pill s-edited">Awaiting signature</span>` : `<span class="muted small">Not sent</span>`}</div>
+          <p class="muted small">Write the terms for this deal. Use {{brand}}, {{package}}, {{price}}, {{payment}}, {{deal_type}}, or {{email}} in your reusable template; values fill in from this deal. Each generated link opens only its terms. Generating a replacement expires the previous link.</p>
+          <label>Terms for ${esc(e.brand)}<textarea id="agreementTerms" rows="12" maxlength="20000" placeholder="Add your reusable terms in the Media kit settings below, or write the terms for this deal." style="width:100%;font:inherit;line-height:1.5">${esc(draft)}</textarea></label>
+          <div class="row" style="margin-top:10px"><button class="main" type="button" data-agree-create>${docs.length ? "Generate replacement link" : "Generate private link"}</button><button type="button" data-agree-template>Save this text as reusable template</button>${shared ? `<button type="button" data-agree-copy>Copy link</button>` : ""}</div>
+          ${shared ? `<p class="small"><a href="${esc(shared)}" target="_blank" rel="noopener">${esc(shared)}</a></p>` : ""}
+          ${docs.map(a => `<div class="notice small" style="margin-top:10px">${a.signed_at ? `✅ Signed by <b>${esc(a.signed_name)}</b> · ${esc(a.signed_at)}${a.signed_ip ? ` · IP ${esc(a.signed_ip)}` : ""}${a.signed_ua ? ` · <details style="display:inline-block"><summary>request details</summary><span>${esc(a.signed_ua)}</span></details>` : ""}` : a.active ? `🕓 Link created ${esc(dateY(a.created))} · waiting for signature` : `Expired link · ${esc(dateY(a.created))}`}<details style="margin-top:6px"><summary>View saved terms</summary><pre class="pre" style="white-space:pre-wrap">${esc(a.terms)}</pre></details></div>`).join("")}</section>`; })()}
         ${(D.ideas || []).some(i => +i.enquiry_id === e.id) ? `<section class="card" data-fold="ideas"><h2>💡 Content ideas for this collab</h2><div class="list">${D.ideas.filter(i => +i.enquiry_id === e.id).map(i => `<a class="item" href="#ideas" data-go="ideas"><span style="white-space:pre-wrap">${esc(i.text)}</span><span class="small muted" style="white-space:nowrap">${ISTAT[i.status] || ""}</span></a>`).join("")}</div></section>` : ""}
         <section class="card" data-fold="history"><h2>History</h2>
           <form id="notef" class="row" style="align-items:end;margin-bottom:10px"><label style="flex:1;min-width:200px">✍️ Add to history<input name="text" placeholder="e.g. Shared product links with the brand" maxlength="300"></label>
@@ -1179,6 +1186,17 @@
     root.querySelectorAll("[data-catedit]").forEach(b => b.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); openCatDialog(b.dataset.catedit, null); });
     root.querySelectorAll("[data-catadd]").forEach(b => b.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); openCatDialog(null, b.dataset.catadd); });
     root.querySelectorAll("tr[data-href]").forEach(tr => tr.onclick = ev => { if (ev.target.closest("button, a, input, select, label")) return; window.open(tr.dataset.href, "_blank", "noopener"); });
+    root.querySelectorAll("[data-agree-create]").forEach(b => b.onclick = async () => {
+      const terms = $("agreementTerms")?.value.trim(); if (!terms) return toast("Add terms first");
+      act(b, async () => { const r = await api("agreement.create", { id: +openId, terms }); agreementShareUrl = { id: r.agreements?.[0]?.id, url: r.agreementUrl }; }, "Private terms link generated");
+    });
+    root.querySelectorAll("[data-agree-template]").forEach(b => b.onclick = () => {
+      const text = $("agreementTerms")?.value || "";
+      act(b, () => api("agreement.template.save", { text }), "Reusable terms template saved");
+    });
+    root.querySelectorAll("[data-agree-copy]").forEach(b => b.onclick = async () => {
+      try { const href = agreementShareUrl?.url || b.closest(".card")?.querySelector("a[target=_blank]")?.href; await navigator.clipboard.writeText(href); toast("Terms link copied"); } catch { toast("Select and copy the link shown below"); }
+    });
     const nf = $("notef"); if (nf) {
       nf.photos.onchange = () => { const n = nf.photos.files.length; $("notefiles").textContent = n ? `📎 ${n} photo${n > 1 ? "s" : ""} attached${n > 6 ? " — only the first 6 are kept" : ""}` : ""; };
       nf.onsubmit = ev => { ev.preventDefault(); const text = nf.text.value.trim(), at = nf.at.value, files = [...nf.photos.files].slice(0, 6);

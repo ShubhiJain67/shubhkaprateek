@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Deal terms · ShubhKaPrateek</title>
+<style>
+:root{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#272321;background:#faf8f6}*{box-sizing:border-box}body{margin:0;padding:28px 16px}.wrap{max-width:760px;margin:0 auto}.card{background:#fff;border:1px solid #e8e1dc;border-radius:18px;padding:24px;margin:16px 0}.brand{font-size:13px;color:#756b65}.title{margin:8px 0 18px;font-size:27px}.details{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}.details div{padding:12px;background:#faf8f6;border-radius:10px}.details small{display:block;color:#756b65;margin-bottom:4px}.terms{white-space:pre-wrap;line-height:1.65;overflow-wrap:anywhere}.muted{color:#756b65}.form{display:grid;gap:14px}.form label{display:grid;gap:7px}input[type=text]{font:inherit;padding:12px;border:1px solid #cfc5be;border-radius:9px;width:100%}.agree{display:flex!important;grid-template-columns:auto 1fr;align-items:start;gap:10px!important;line-height:1.5}button{font:inherit;font-weight:650;background:#552e27;color:#fff;border:0;border-radius:9px;padding:13px 17px;cursor:pointer}button:disabled{opacity:.55;cursor:wait}.notice{padding:13px;border-radius:9px;background:#f5eee9}.error{color:#a3243f}.success{color:#17614a}@media(max-width:520px){.card{padding:18px}.title{font-size:23px}}
+</style></head>
+<body><main class="wrap"><section class="card"><div class="brand">ShubhKaPrateek · Private deal terms</div><h1 class="title" id="title">Loading terms…</h1><div id="app" class="muted">Please wait.</div></section></main>
+<script>
+(()=>{
+ const app=document.getElementById('app'), title=document.getElementById('title'), token=new URLSearchParams(location.search).get('t')||'';
+ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const fmt=s=>{try{return new Date(s).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'})}catch{return s}};
+ async function run(){
+   if(!/^[A-Za-z0-9_-]{40,60}$/.test(token))throw Error('This terms link is invalid or expired.');
+   const site=await fetch('/data/site.json',{cache:'no-store'}).then(r=>r.json()), bot=(site.site||{}).reportApi;
+   if(!bot)throw Error('The terms service is unavailable. Please contact ShubhKaPrateek.');
+   const call=async body=>{const r=await fetch(bot+'/terms/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,token})});const j=await r.json();if(!r.ok)throw Error(j.error||'Something went wrong.');return j};
+   const data=(await call({action:'view'})).agreement, snap=JSON.parse(data.snapshot||'{}'); title.textContent='Terms for '+(snap.brand||'your collaboration');
+   const signed=()=>data.signed_at?`<div class="notice success">Signed by <b>${esc(data.signed_name)}</b> on ${esc(fmt(data.signed_at))}.</div>`:'';
+   const details=[['Brand',snap.brand],['Work',snap.package],['Deal type',snap.deal_type],['Agreed amount',snap.price],['Payment',snap.payment]].filter(x=>x[1]);
+   app.innerHTML=`<div class="details">${details.map(([k,v])=>`<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join('')}</div><div class="terms card" style="padding:18px;margin:18px 0">${esc(data.terms)}</div>${data.signed_at?signed():`<form class="form" id="sign"><label>Full name<input name="name" type="text" autocomplete="name" maxlength="160" required></label><label class="agree"><input name="agree" type="checkbox" required><span>I have read and agree to these terms on behalf of the brand listed above.</span></label><button>Sign and submit</button><div id="message" class="muted" aria-live="polite">Your signature and signing time will be saved with this deal.</div></form>`}`;
+   const form=document.getElementById('sign');if(form)form.onsubmit=async ev=>{ev.preventDefault();const button=form.querySelector('button'),msg=document.getElementById('message');button.disabled=true;msg.textContent='Submitting…';try{const f=new FormData(form),res=await call({action:'sign',name:f.get('name'),agree:f.get('agree')==='on'});data.signed_at=res.signedAt;data.signed_name=res.signedName;app.innerHTML=`<div class="notice success">Thank you. These terms were signed by <b>${esc(res.signedName)}</b> on ${esc(fmt(res.signedAt))}. A copy has been recorded with the deal.</div>`}catch(e){msg.textContent=e.message;msg.className='error';button.disabled=false}};
+ }
+ run().catch(e=>{title.textContent='Terms unavailable';app.innerHTML=`<p class="error">${esc(e.message)}</p><p class="muted">Ask the sender for a current terms link.</p>`});
+})();
+</script></body></html>
