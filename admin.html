@@ -743,6 +743,7 @@
         <span class="row" style="gap:6px;flex-wrap:wrap"><select data-ideatype="${i.id}" aria-label="Type" style="width:auto">${Object.entries(ITYPE).map(([k, t]) => `<option value="${k}" ${k === (i.type || "") ? "selected" : ""}>${t}</option>`).join("")}</select><select data-ideastat="${i.id}" aria-label="Status" style="width:auto">${Object.entries(ISTAT).map(([k, t]) => `<option value="${k}" ${k === i.status ? "selected" : ""}>${t}</option>`).join("")}</select><button type="button" data-ideaedit="${i.id}">Edit</button></span></div>`;
     return `<div class="between"><h1>Content ideas</h1><input id="q" placeholder="Search ideas…" value="${esc(q)}" style="width:220px"></div>
       <form id="ideaadd" class="card" style="display:grid;gap:10px"><textarea name="text" rows="2" placeholder="Got an idea? Write it down… (⌘/Ctrl + Enter to save)" required></textarea>
+        <details><summary>🛍 Attach products (optional)</summary><p class="muted small">Selected products stay hidden on the website until you mark this idea Posted with its Instagram link.</p>${prodPicker([])}</details>
         <div class="row" style="align-items:center">${typeSel("", "width:auto")}${dealSel("").replace('<select name="enquiry_id">', '<select name="enquiry_id" style="width:auto;max-width:260px">')}<input name="link" placeholder="Link (optional)" style="flex:1;min-width:160px"><button class="main" type="submit">+ Add idea</button></div></form>
       <div class="row">${[["open", "Open"], ...Object.entries(ISTAT), ["all", "All"]].map(([k, t]) => `<button class="chip ${ideaFilter === k ? "on" : ""}" data-ifilter="${k}">${t} ${cnt(k)}</button>`).join("")}</div>
       <div class="row">${[["all", "All types"], ...Object.entries(ITYPE).filter(([k]) => k)].map(([k, t]) => `<button class="chip ${ideaType === k ? "on" : ""}" data-itype="${k}">${t}</button>`).join("")}</div>
@@ -1126,7 +1127,9 @@
       act(f.querySelector("button.main"), async () => { await api("kit.save", { kit }); kitEdit.delete(sec); delete kitWork[sec]; }, "Saved — live on the media kit"); });
     // content ideas
     const saveIdea = idea => api("idea.save", { idea }).then(j => { D.ideas = j.ideas; });
-    const ia = $("ideaadd"); if (ia) { ia.onsubmit = ev => { ev.preventDefault(); const v = Object.fromEntries(new FormData(ia)); if (!v.text.trim()) return;
+    const wireIdeaPicker = f => { const q = f.querySelector("[data-ppq]"); if (q) q.oninput = () => { const v = q.value.trim().toLowerCase(); f.querySelectorAll("[data-ppn]").forEach(l => l.hidden = v && !l.dataset.ppn.includes(v)); }; };
+    const ideaProductIds = f => [...f.querySelectorAll('[name="pp"]:checked')].map(x => +x.value);
+    const ia = $("ideaadd"); if (ia) { wireIdeaPicker(ia); ia.onsubmit = ev => { ev.preventDefault(); const v = Object.fromEntries(new FormData(ia)); delete v.pp; v.product_ids = ideaProductIds(ia); if (!v.text.trim()) return;
         act(ia.querySelector("button.main"), () => saveIdea({ ...v, account: "shubhkaprateek", status: "idea" }), "💡 Idea saved"); };
       ia.text.onkeydown = ev => { if (ev.key === "Enter" && (ev.metaKey || ev.ctrlKey)) ia.requestSubmit(); }; }
     root.querySelectorAll("[data-itype]").forEach(b => b.onclick = () => { ideaType = b.dataset.itype; render(); });
@@ -1141,7 +1144,7 @@
         toast("Add the post link to mark it Posted"); const pl = document.querySelector(`[data-ideaform="${i.id}"] [name=post_link]`); if (pl) { pl.focus(); pl.scrollIntoView({ block: "center" }); } return; }
       act(null, () => saveIdea({ ...i, status: sel.value }), sel.value === "posted" && ideaProds(i).length ? "Posted — reel page + products are live 🚀" : ISTAT[sel.value]); });
     root.querySelectorAll("[data-ideaform]").forEach(f => {
-      const q = f.querySelector("[data-ppq]"); if (q) q.oninput = () => { const v = q.value.trim().toLowerCase(); f.querySelectorAll("[data-ppn]").forEach(l => l.hidden = v && !l.dataset.ppn.includes(v)); };
+      wireIdeaPicker(f);
       f.onsubmit = ev => { ev.preventDefault(); const v = Object.fromEntries(new FormData(f)); delete v.pp;
         v.product_ids = [...f.querySelectorAll('[name="pp"]:checked')].map(x => +x.value);
         if (v.status === "posted" && !IGRE.test(v.post_link || "")) { toast("Add the post link to mark it Posted"); f.post_link.focus(); return; }
