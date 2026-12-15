@@ -63,7 +63,8 @@ async function tables(env) {
   try { if (!((((await env.STATS.prepare("PRAGMA table_info(events)").all()).results) || []).some(c => c.name === "files"))) await env.STATS.prepare("ALTER TABLE events ADD COLUMN files TEXT").run(); } catch {}   // photos on your history notes
   try { if (!((((await env.STATS.prepare("PRAGMA table_info(ideas)").all()).results) || []).some(c => c.name === "type"))) await env.STATS.prepare("ALTER TABLE ideas ADD COLUMN type TEXT").run(); } catch {}
   try { if (!((((await env.STATS.prepare("PRAGMA table_info(ideas)").all()).results) || []).some(c => c.name === "enquiry_id"))) await env.STATS.prepare("ALTER TABLE ideas ADD COLUMN enquiry_id INTEGER").run(); } catch {}
-  try { if (!((((await env.STATS.prepare("PRAGMA table_info(ideas)").all()).results) || []).some(c => c.name === "post_on"))) await env.STATS.prepare("ALTER TABLE ideas ADD COLUMN post_on TEXT").run(); } catch {}   // the day it's planned to go live (content calendar)   // idea → the collab it's for
+  try { if (!((((await env.STATS.prepare("PRAGMA table_info(ideas)").all()).results) || []).some(c => c.name === "post_on"))) await env.STATS.prepare("ALTER TABLE ideas ADD COLUMN post_on TEXT").run(); } catch {}
+  for (const col of ["product_ids", "post_link"]) try { if (!((((await env.STATS.prepare("PRAGMA table_info(ideas)").all()).results) || []).some(c => c.name === col))) await env.STATS.prepare(`ALTER TABLE ideas ADD COLUMN ${col} TEXT`).run(); } catch {}   // products to put live with the posted reel + its link   // the day it's planned to go live (content calendar)   // idea → the collab it's for
   // columns added later — only the missing ones are added (one quick look instead of ~25 tries every cold start)
   const have = new Set((((await env.STATS.prepare("PRAGMA table_info(enquiries)").all()).results) || []).map(c => c.name));
   for (const col of ["payment_due TEXT", "contacts TEXT", "source TEXT", "dispatched_on TEXT", "received_on TEXT", "live_on TEXT", "paid_on TEXT", "script TEXT", "non_negotiables TEXT", "instagram TEXT", "deliverables TEXT", "draft_on TEXT", "draft_link TEXT", "trial_reels TEXT", "txn_id TEXT", "payment_notes TEXT", "pitched TEXT", "pitch_stats TEXT", "collab_on TEXT", "reels TEXT", "show_kit TEXT", "kit_views TEXT", "return_product TEXT", "returned_on TEXT", "deal_type TEXT", "deal_items TEXT", "no_product TEXT", "reel_days TEXT", "reel_lives TEXT", "affiliate TEXT", "affiliate_pct TEXT", "content_links TEXT"]) { if (!have.has(col.split(" ")[0])) try { await env.STATS.prepare(`ALTER TABLE enquiries ADD COLUMN ${col}`).run(); } catch {} }
@@ -528,10 +529,28 @@ async function run(a, env, h) {
     const i = a.idea || {}, t = now();
     const v = { text: clip(i.text, 2000).trim(), account: clip(i.account, 40), status: ["idea", "planned", "toshoot", "shot", "posted", "dropped"].includes(i.status) ? i.status : "idea", link: clip(i.link, 500).trim(), notes: clip(i.notes, 4000), type: ["gadget", "emotion", "us"].includes(i.type) ? i.type : "", enquiry_id: +i.enquiry_id || null };
     if (!v.text) throw new Error("Write the idea first");
+    // products attached to the idea + the posted reel's link. Posted needs the link; the products go live with the reel.
+    const prev = i.id ? await env.STATS.prepare("SELECT * FROM ideas WHERE id = ?").bind(+i.id).first() : null;
+    const pids = "product_ids" in i ? [...new Set([].concat(Array.isArray(i.product_ids) ? i.product_ids : (() => { try { return JSON.parse(i.product_ids || "[]"); } catch { return []; } })()).map(Number).filter(Boolean))] : (() => { try { return JSON.parse((prev || {}).product_ids || "[]"); } catch { return []; } })();
+    const postLink = "post_link" in i ? clip(i.post_link, 500).trim() : String((prev || {}).post_link || "");
+    if (v.status === "posted" && !(postLink.match(h.REEL_RE) || [])[1]) throw new Error("Add the post's Instagram link to mark it posted");
+    if (v.status === "posted" && !i.post_on && !(prev || {}).post_on) i.post_on = now().slice(0, 10);
     const postOn = /^\d{4}-\d{2}-\d{2}$/.test(i.post_on || "") ? i.post_on : null;
     if (i.id && "post_on" in i) await env.STATS.prepare("UPDATE ideas SET post_on = ? WHERE id = ?").bind(postOn, +i.id).run();
-    if (i.id) await env.STATS.prepare("UPDATE ideas SET updated = ?, text = ?, account = ?, status = ?, link = ?, notes = ?, type = ?, enquiry_id = ? WHERE id = ?").bind(t, v.text, v.account, v.status, v.link, v.notes, v.type, v.enquiry_id, +i.id).run();
-    else await env.STATS.prepare("INSERT INTO ideas (created, updated, text, account, status, link, notes, type, enquiry_id, post_on) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(t, t, v.text, v.account, v.status, v.link, v.notes, v.type, v.enquiry_id, postOn).run();
+    if (i.id) await env.STATS.prepare("UPDATE ideas SET updated = ?, text = ?, account = ?, status = ?, link = ?, notes = ?, type = ?, enquiry_id = ?, product_ids = ?, post_link = ? WHERE id = ?").bind(t, v.text, v.account, v.status, v.link, v.notes, v.type, v.enquiry_id, JSON.stringify(pids), postLink, +i.id).run();
+    else await env.STATS.prepare("INSERT INTO ideas (created, updated, text, account, status, link, notes, type, enquiry_id, post_on, product_ids, post_link) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(t, t, v.text, v.account, v.status, v.link, v.notes, v.type, v.enquiry_id, postOn, JSON.stringify(pids), postLink).run();
+    if (pids.length) {
+      const { products, reels } = await S(), inReel = new Set(reels.flatMap(r => (r.products || []).map(Number)));
+      if (v.status === "posted" && (!prev || prev.status !== "posted" || prev.post_link !== postLink)) {
+        // posted → the reel page goes up with these products, and they go live on the website
+        await run({ op: "reel.save", link: postLink, products: pids }, env, h);
+        return load(env, h);
+      }
+      if (v.status !== "posted") {   // not posted yet → products that aren't on any reel stay off the website until it is
+        const hide = products.filter(q => pids.includes(+q.id) && !q.hidden && !inReel.has(+q.id));
+        if (hide.length) { hide.forEach(q => q.hidden = true); await store.writeProducts(env, products); return load(env, h); }
+      }
+    }
     return { ideas: await readIdeas(env) };
   }
   // ---- content calendar: drop an idea or a deal on a day (date "" = back to the "to schedule" tray)

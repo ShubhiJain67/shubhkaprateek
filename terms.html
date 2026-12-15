@@ -2,27 +2,143 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow"><title>Deal terms · ShubhKaPrateek</title>
+<meta name="robots" content="noindex,nofollow"><title>Collaboration terms · ShubhKaPrateek</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=Caveat:wght@600&display=swap" rel="stylesheet">
 <style>
-:root{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#272321;background:#faf8f6}*{box-sizing:border-box}body{margin:0;padding:28px 16px}.wrap{max-width:760px;margin:0 auto}.card{background:#fff;border:1px solid #e8e1dc;border-radius:18px;padding:24px;margin:16px 0}.brand{font-size:13px;color:#756b65}.title{margin:8px 0 18px;font-size:27px}.details{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}.details div{padding:12px;background:#faf8f6;border-radius:10px}.details small{display:block;color:#756b65;margin-bottom:4px}.terms{white-space:pre-wrap;line-height:1.65;overflow-wrap:anywhere}.muted{color:#756b65}.form{display:grid;gap:14px}.form label{display:grid;gap:7px}input[type=text]{font:inherit;padding:12px;border:1px solid #cfc5be;border-radius:9px;width:100%}.agree{display:flex!important;grid-template-columns:auto 1fr;align-items:start;gap:10px!important;line-height:1.5}button{font:inherit;font-weight:650;background:#552e27;color:#fff;border:0;border-radius:9px;padding:13px 17px;cursor:pointer}button:disabled{opacity:.55;cursor:wait}.notice{padding:13px;border-radius:9px;background:#f5eee9}.error{color:#a3243f}.success{color:#17614a}@media(max-width:520px){.card{padding:18px}.title{font-size:23px}}
+:root{--bg:#fbf6f1;--surface:#fff;--ink:#2b1f1a;--muted:#7a6a62;--line:#eadfd6;--field:#f3e8df;--pink:#d9534f;--pink-soft:#fbe4e0;--green:#1f7a4c;--green-soft:#e3f4ea;--shadow:0 1px 2px rgba(43,31,26,.05),0 10px 30px rgba(43,31,26,.07);--r:18px}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.6 Inter,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
+.serif{font-family:Fraunces,Georgia,serif;letter-spacing:-.01em}
+.bar{position:fixed;top:0;left:0;height:3px;width:0;background:var(--pink);z-index:20;transition:width .1s}
+header.top{position:sticky;top:0;z-index:10;background:rgba(251,246,241,.88);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.top .in{max-width:1080px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.logo{font:700 19px Fraunces,Georgia,serif;color:var(--ink);text-decoration:none}.logo span{color:var(--pink)}
+.tag{font-size:12px;font-weight:600;color:var(--muted);display:flex;align-items:center;gap:6px}.tag i{width:7px;height:7px;border-radius:50%;background:var(--pink);display:inline-block}
+.tag.ok i{background:var(--green)}
+main{max-width:1080px;margin:0 auto;padding:0 20px 80px}
+.hero{position:relative;margin:28px 0 8px;padding:34px 32px 30px;border-radius:26px;background:linear-gradient(135deg,#f7d9cf,#f3e3c3);overflow:hidden}
+.hero:after{content:"";position:absolute;right:-60px;top:-60px;width:240px;height:240px;border-radius:50%;background:rgba(255,255,255,.3);z-index:0}.hero>*{position:relative;z-index:1}
+.kick{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#a33a2f}
+.hero h1{font-size:clamp(30px,5.5vw,48px);line-height:1.05;margin:10px 0 10px;position:relative}
+.hero p{margin:0;color:#5c4a42;max-width:560px;position:relative}
+.chips{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:24px;position:relative}
+.chip{background:rgba(255,255,255,.75);border-radius:14px;padding:12px 14px}
+.chip small{display:block;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+.chip b{font-weight:650;overflow-wrap:anywhere}
+.grid{display:grid;gap:28px;margin-top:28px}
+@media(min-width:900px){.grid{grid-template-columns:230px 1fr}}
+nav.toc{display:none}
+@media(min-width:900px){nav.toc{display:block;position:sticky;top:80px;align-self:start}}
+.toc b{display:block;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:0 0 10px 12px}
+.toc a{display:flex;gap:10px;align-items:baseline;padding:7px 12px;border-radius:10px;color:var(--ink);text-decoration:none;font-size:14px;line-height:1.35}
+.toc a span{font-weight:700;color:var(--muted);min-width:16px}.toc a:hover,.toc a.on{background:var(--surface);box-shadow:var(--shadow)}.toc a.on span{color:var(--pink)}
+.toc .go{margin-top:12px;font-weight:650;color:var(--pink)}
+.sec{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:24px 26px;margin-bottom:14px;scroll-margin-top:80px}
+.sec h2{display:flex;align-items:center;gap:12px;margin:0 0 10px;font-size:21px}
+.num{flex:none;width:32px;height:32px;border-radius:10px;background:var(--pink-soft);color:var(--pink);font:700 15px Inter,sans-serif;display:grid;place-items:center}
+.sec p{margin:0 0 10px;overflow-wrap:anywhere}.sec p:last-child{margin-bottom:0}
+.sec ul{margin:0 0 10px;padding-left:20px}.sec li{margin:3px 0}
+.intro{color:var(--muted)}
+.sign{border:2px solid var(--ink);border-radius:22px;background:var(--surface);padding:26px;box-shadow:var(--shadow);scroll-margin-top:80px;margin-top:22px}
+.sign h2{margin:0 0 4px;font-size:24px}.sign .sub{color:var(--muted);margin:0 0 18px}
+.sigline{border-bottom:1.5px dashed #cbb9ac;min-height:64px;display:flex;align-items:flex-end;padding:0 4px 6px;margin:4px 0 6px;font:600 36px/1 Caveat,cursive;color:#2d3e8c;overflow:hidden;white-space:nowrap}
+.sigline:empty:before{content:"Your signature appears here";font:400 14px Inter,sans-serif;color:#b8a79c}
+.siglbl{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:18px}
+label.f{display:grid;gap:6px;font-weight:600;font-size:14px;margin-bottom:14px}
+input[type=text]{font:inherit;padding:13px 14px;border:1.5px solid var(--line);background:var(--field);border-radius:12px;width:100%;outline:none;transition:border .15s,background .15s}
+input[type=text]:focus{border-color:var(--pink);background:#fff}
+.agree{display:flex;gap:12px;align-items:flex-start;padding:14px;border-radius:12px;background:var(--bg);cursor:pointer;line-height:1.5;margin-bottom:16px}
+.agree input{width:20px;height:20px;margin:1px 0 0;accent-color:var(--pink);flex:none}
+.btn{font:inherit;font-weight:700;font-size:16px;background:var(--pink);color:#fff;border:0;border-radius:14px;padding:15px 22px;cursor:pointer;width:100%;transition:transform .1s,opacity .15s}
+.btn:hover{transform:translateY(-1px)}.btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+.ghost{font:inherit;font-weight:600;background:none;border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer;color:var(--ink)}
+.msg{font-size:13px;color:var(--muted);text-align:center;margin-top:10px}.msg.err{color:#a3243f}
+.done{background:var(--green-soft);border:1px solid #bfe3cc;border-radius:22px;padding:26px;margin-top:22px}
+.done .tick{width:44px;height:44px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center;font-size:22px;margin-bottom:10px}
+.done h2{margin:0 0 6px;font-size:24px;color:#14532f}.done p{margin:0;color:#2f5c43}
+.done .sigline{border-color:#9cc9ad;color:#14532f}
+.state{max-width:520px;margin:80px auto;text-align:center;background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:34px;box-shadow:var(--shadow)}
+.state h1{font-size:26px;margin:0 0 8px}.state p{color:var(--muted);margin:0}
+.skel{height:14px;border-radius:7px;background:linear-gradient(90deg,var(--field),#fbf3ec,var(--field));background-size:200% 100%;animation:sh 1.2s infinite;margin:10px 0}
+@keyframes sh{to{background-position:-200% 0}}
+footer{text-align:center;color:var(--muted);font-size:12.5px;margin-top:30px}
+@media(max-width:560px){.hero{padding:26px 20px 22px;border-radius:20px}.sec{padding:20px 18px}.sign,.done{padding:20px}.chips{grid-template-columns:1fr 1fr}}
+@media print{header.top,.bar,nav.toc,.ghost,.sign form{display:none!important}body{background:#fff}.hero{background:none;border:1px solid #ddd}.sec,.sign,.done{box-shadow:none;break-inside:avoid}.grid{display:block}}
 </style></head>
-<body><main class="wrap"><section class="card"><div class="brand">ShubhKaPrateek · Private deal terms</div><h1 class="title" id="title">Loading terms…</h1><div id="app" class="muted">Please wait.</div></section></main>
+<body>
+<div class="bar" id="bar"></div>
+<header class="top"><div class="in"><a class="logo" href="/">ShubhKa<span>Prateek</span></a><span class="tag" id="tag"><i></i>Private · Collaboration terms</span></div></header>
+<main id="app"><div class="state"><div class="skel" style="width:60%;margin:0 auto 18px;height:22px"></div><div class="skel"></div><div class="skel" style="width:80%"></div></div></main>
 <script>
 (()=>{
- const app=document.getElementById('app'), title=document.getElementById('title'), token=new URLSearchParams(location.search).get('t')||'';
+ const app=document.getElementById('app'), token=new URLSearchParams(location.search).get('t')||'';
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const fmt=s=>{try{return new Date(s).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'})}catch{return s}};
+ const TYPES={collab:'Collab',campaign:'Campaign',ugc:'UGC',shoutout:'Shoutout',pr:'PR'};
+
+ // the terms are plain text: "1. Heading" lines start a section, "Key: value" lines before the first section are the summary, "- x" lines are bullets
+ function parse(text){
+   const lines=String(text||'').replace(/\r/g,'').split('\n'); let title='', intro=[], secs=[], cur=null;
+   for(const raw of lines){const l=raw.trim();
+     if(!title&&l&&!cur&&/^[^a-z]*[A-Z][^a-z]*$/.test(l)&&l.length<80){title=l;continue}
+     const h=l.match(/^(\d{1,2})[.)]\s+(.{2,90})$/);
+     if(h&&!/[.:]$/.test(h[2])){cur={n:h[1],t:h[2],body:[]};secs.push(cur);continue}
+     (cur?cur.body:intro).push(l);}
+   return {title,intro,secs};
+ }
+ function blocks(lines){ // paragraphs + bullet lists
+   let out='',para=[],list=[];const flushP=()=>{if(para.length){out+=`<p>${para.map(esc).join('<br>')}</p>`;para=[]}},flushL=()=>{if(list.length){out+=`<ul>${list.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`;list=[]}};
+   for(const l of lines){const b=l.match(/^[-•*]\s+(.*)/);if(!l){flushP();flushL()}else if(b){flushP();list.push(b[1])}else{flushL();para.push(l)}}
+   flushP();flushL();return out;
+ }
+ const state=(h,p)=>{app.innerHTML=`<div class="state"><h1 class="serif">${h}</h1><p>${p}</p></div>`};
+
  async function run(){
    if(!/^[A-Za-z0-9_-]{40,60}$/.test(token))throw Error('This terms link is invalid or expired.');
    const site=await fetch('/data/site.json',{cache:'no-store'}).then(r=>r.json()), bot=(site.site||{}).reportApi;
    if(!bot)throw Error('The terms service is unavailable. Please contact ShubhKaPrateek.');
    const call=async body=>{const r=await fetch(bot+'/terms/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,token})});const j=await r.json();if(!r.ok)throw Error(j.error||'Something went wrong.');return j};
-   const data=(await call({action:'view'})).agreement, snap=JSON.parse(data.snapshot||'{}'); title.textContent='Terms for '+(snap.brand||'your collaboration');
-   const signed=()=>data.signed_at?`<div class="notice success">Signed by <b>${esc(data.signed_name)}</b> on ${esc(fmt(data.signed_at))}.</div>`:'';
-   const details=[['Brand',snap.brand],['Work',snap.package],['Deal type',snap.deal_type],['Agreed amount',snap.price],['Payment',snap.payment]].filter(x=>x[1]);
-   app.innerHTML=`<div class="details">${details.map(([k,v])=>`<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join('')}</div><div class="terms card" style="padding:18px;margin:18px 0">${esc(data.terms)}</div>${data.signed_at?signed():`<form class="form" id="sign"><label>Full name<input name="name" type="text" autocomplete="name" maxlength="160" required></label><label class="agree"><input name="agree" type="checkbox" required><span>I have read and agree to these terms on behalf of the brand listed above.</span></label><button>Sign and submit</button><div id="message" class="muted" aria-live="polite">Your signature and signing time will be saved with this deal.</div></form>`}`;
-   const form=document.getElementById('sign');if(form)form.onsubmit=async ev=>{ev.preventDefault();const button=form.querySelector('button'),msg=document.getElementById('message');button.disabled=true;msg.textContent='Submitting…';try{const f=new FormData(form),res=await call({action:'sign',name:f.get('name'),agree:f.get('agree')==='on'});data.signed_at=res.signedAt;data.signed_name=res.signedName;app.innerHTML=`<div class="notice success">Thank you. These terms were signed by <b>${esc(res.signedName)}</b> on ${esc(fmt(res.signedAt))}. A copy has been recorded with the deal.</div>`}catch(e){msg.textContent=e.message;msg.className='error';button.disabled=false}};
+   const data=(await call({action:'view'})).agreement, snap=JSON.parse(data.snapshot||'{}');
+   const doc=parse(data.terms);
+   // summary lines in the text ("Brand: …") are already shown as chips — keep only the rest of the intro
+   const intro=doc.intro.filter(l=>!/^(brand|project|agreed fee|fee|fees)\s*:/i.test(l));
+   const chips=[['Brand',snap.brand],['Project',snap.package],['Deal type',TYPES[snap.deal_type]||snap.deal_type],['Agreed fee',snap.price],['Payment',snap.payment]].filter(x=>x[1]);
+   document.title=`Terms · ${snap.brand||'Collaboration'} × ShubhKaPrateek`;
+   const secs=doc.secs.length?doc.secs:[{n:'',t:'Terms',body:doc.intro}];
+   const signedBox=(name,at)=>`<section class="done" id="sign"><div class="tick">✓</div><h2 class="serif">Signed — thank you!</h2><p>These terms were agreed and signed on <b>${esc(fmt(at))}</b>. A copy is saved with the collaboration.</p><div class="sigline">${esc(name)}</div><div class="siglbl" style="margin:0"><span>${esc(name)}${snap.brand?' · on behalf of '+esc(snap.brand):''}</span><span>${esc(fmt(at))}</span></div></section>`;
+   app.innerHTML=`
+   <section class="hero"><div class="kick">${data.signed_at?'Signed agreement':'Please review &amp; sign'}</div>
+     <h1 class="serif">${esc(snap.brand||'Your brand')} <span style="color:#a33a2f">×</span> ShubhKaPrateek</h1>
+     <p>${data.signed_at?'These are the agreed terms for our collaboration.':'Here are the terms for our collaboration. Give them a quick read and sign at the bottom — it takes about two minutes.'}</p>
+     ${chips.length?`<div class="chips">${chips.map(([k,v])=>`<div class="chip"><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join('')}</div>`:''}</section>
+   <div class="grid">
+     <nav class="toc" id="toc"><b>Contents</b>${secs.map((s,i)=>`<a href="#s${i}"><span>${esc(s.n||'•')}</span>${esc(s.t)}</a>`).join('')}<a class="go" href="#sign">${data.signed_at?'✓ Signature':'✍️ Sign the terms'}</a></nav>
+     <div>
+       ${intro.some(Boolean)&&doc.secs.length?`<div class="sec intro">${blocks(intro)}</div>`:''}
+       ${secs.map((s,i)=>`<section class="sec" id="s${i}"><h2 class="serif">${s.n?`<span class="num">${esc(s.n)}</span>`:''}${esc(s.t)}</h2>${blocks(s.body)||'<p class="intro">—</p>'}</section>`).join('')}
+       ${data.signed_at?signedBox(data.signed_name,data.signed_at):`<section class="sign" id="sign"><h2 class="serif">Sign the terms</h2><p class="sub">Type your full name — it becomes your signature on this agreement.</p>
+         <form id="form"><label class="f">Full name<input name="name" type="text" autocomplete="name" maxlength="160" placeholder="e.g. Ananya Sharma" required></label>
+           <div class="sigline" id="sig"></div><div class="siglbl"><span>Signature${snap.brand?' · on behalf of '+esc(snap.brand):''}</span><span>${esc(fmt(new Date()))}</span></div>
+           <label class="agree"><input name="agree" type="checkbox" required><span>I have read and agree to these terms on behalf of <b>${esc(snap.brand||'the brand')}</b>.</span></label>
+           <button class="btn" disabled>Sign &amp; submit</button><div id="message" class="msg" aria-live="polite">Your name and the signing time are saved with this collaboration.</div></form></section>`}
+       <footer><button class="ghost" onclick="print()">🖨 Print / save as PDF</button><p>ShubhKaPrateek · shubhkaprateek.com</p></footer>
+     </div></div>`;
+   if(data.signed_at)document.getElementById('tag').className='tag ok',document.getElementById('tag').innerHTML='<i></i>Signed';
+   // reading progress + active section in the contents
+   const bar=document.getElementById('bar'),links=[...document.querySelectorAll('#toc a[href^="#s"]')];
+   const onScroll=()=>{const h=document.documentElement;bar.style.width=Math.min(100,h.scrollTop/(h.scrollHeight-h.clientHeight||1)*100)+'%';
+     let on=0;secs.forEach((_,i)=>{const el=document.getElementById('s'+i);if(el&&el.getBoundingClientRect().top<140)on=i});links.forEach((a,i)=>a.classList.toggle('on',i===on))};
+   addEventListener('scroll',onScroll,{passive:true});onScroll();
+   const form=document.getElementById('form');if(!form)return;
+   const sig=document.getElementById('sig'),btn=form.querySelector('button'),upd=()=>{sig.textContent=form.name.value.trim();btn.disabled=!(form.name.value.trim()&&form.agree.checked)};
+   form.name.oninput=upd;form.agree.onchange=upd;
+   form.onsubmit=async ev=>{ev.preventDefault();const msg=document.getElementById('message');btn.disabled=true;btn.textContent='Signing…';msg.className='msg';msg.textContent='Submitting…';
+     try{const f=new FormData(form),res=await call({action:'sign',name:f.get('name'),agree:f.get('agree')==='on'});
+       document.getElementById('sign').outerHTML=signedBox(res.signedName,res.signedAt);document.getElementById('tag').className='tag ok';document.getElementById('tag').innerHTML='<i></i>Signed';
+       document.getElementById('sign').scrollIntoView({behavior:'smooth',block:'center'});}
+     catch(e){msg.textContent=e.message;msg.className='msg err';btn.textContent='Sign & submit';upd()}};
  }
- run().catch(e=>{title.textContent='Terms unavailable';app.innerHTML=`<p class="error">${esc(e.message)}</p><p class="muted">Ask the sender for a current terms link.</p>`});
+ run().catch(e=>state('Terms unavailable',`${esc(e.message)}<br>Ask the sender for a current terms link.`));
 })();
 </script></body></html>
