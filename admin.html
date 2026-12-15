@@ -300,6 +300,7 @@
     { k: "reel", t: "Collaborative reels", re: /collaborative reel/i, count: true },
     { k: "mention", t: "Brand mention in the reel", re: /mention in the reel/i },
     { k: "stories", t: "Instagram stories", re: /instagram stor/i, count: true },
+    { k: "posts", t: "Instagram posts", re: /instagram post/i, count: true },
     { k: "raw", t: "Raw footage (Google Drive)", re: /raw footage/i },
     { k: "rights", t: "3-month ad usage rights", re: /usage rights/i },
     { k: "website", t: "Brand on our website", re: /addition on our website/i },
@@ -320,6 +321,9 @@
   // reel 2, 3… of a collab: codes in e.reels, their live dates in e.reel_lives {code: date}
   const extraReels = e => { let x = [], l = {}; try { x = JSON.parse(e.reels || "[]"); } catch {} try { l = JSON.parse(e.reel_lives || "{}") || {}; } catch {}
     return (Array.isArray(x) ? x : []).filter(Boolean).map(c => ({ code: String(c), live_on: l[c] || "" })); };
+  // stories / posts / other content of a deal: [{kind, link, date}] in e.content_links
+  const CKIND = { story: "📱 Story", post: "🖼 Post", other: "🔗 Other" };
+  const contentOf = e => { try { const a = JSON.parse(e.content_links || "[]"); return Array.isArray(a) ? a : []; } catch { return []; } };
   const reelsOfDeal = e => { let x = []; try { x = JSON.parse(e.reels || "[]"); } catch {} return [e.reel_code, ...(Array.isArray(x) ? x : [])].filter(Boolean).map(c => String(c).toLowerCase()); };
   const dealOfReel = code => D.enquiries.find(e => e.status !== "declined" && reelsOfDeal(e).includes(String(code || "").toLowerCase()));
   // golden rows: reels that are a brand collab, and products we got without paying (from a deal, not pitched after buying)
@@ -483,8 +487,8 @@
       <div class="split">
         <section class="card" data-fold="deal"><div class="between"><h2>The deal</h2>${editBtn("deal")}</div>
         ${editCard.has("deal") ? dealForm(e, prods, pk) : dealView(e, prods)}</section>
-        ${(() => { const docs = (D.agreements || []).filter(a => +a.enquiry_id === e.id); const base = D.agreementTemplate || ""; const defaults = { brand: e.brand || "", package: e.package || "", price: e.price || "", payment: e.payment || "", deal_type: TYPE_SHORT[typeOf(e)] || "", email: e.email || "" }; const draft = base.replace(/\{\{(brand|package|price|payment|deal_type|email)\}\}/g, (_, k) => defaults[k]); const shared = agreementShareUrl && docs[0] && docs[0].id === agreementShareUrl.id ? agreementShareUrl.url : ((docs.find(a => a.active) || {}).url || ""); return `<section class="card"><div class="between"><h2>📄 Terms &amp; agreement</h2>${docs.some(a => a.signed_at) ? `<span class="pill s-live">Signed ✓</span>` : docs.length ? `<span class="pill s-edited">Awaiting signature</span>` : `<span class="muted small">Not sent</span>`}</div>
-          <p class="muted small">Write the terms for this deal. Use {{brand}}, {{package}}, {{price}}, {{payment}}, {{deal_type}}, or {{email}} in your reusable template; values fill in from this deal. Each generated link opens only its terms. Generating a replacement expires the previous link.</p>
+        ${(() => { const docs = (D.agreements || []).filter(a => +a.enquiry_id === e.id); const base = D.agreementTemplate || ""; const defaults = { brand: e.brand || "", package: e.package || "", project: e.package || TYPE_SHORT[typeOf(e)] || "", price: e.price || "", Fees: e.price || "", fees: e.price || "", payment: e.payment || "", deal_type: TYPE_SHORT[typeOf(e)] || "", email: e.email || "" }; const draft = base.replace(/\{\{(brand|package|project|price|Fees|fees|payment|deal_type|email)\}\}/g, (_, k) => defaults[k]); const shared = agreementShareUrl && docs[0] && docs[0].id === agreementShareUrl.id ? agreementShareUrl.url : ((docs.find(a => a.active) || {}).url || ""); return `<section class="card"><div class="between"><h2>📄 Terms &amp; agreement</h2>${docs.some(a => a.signed_at) ? `<span class="pill s-live">Signed ✓</span>` : docs.length ? `<span class="pill s-edited">Awaiting signature</span>` : `<span class="muted small">Not sent</span>`}</div>
+          <p class="muted small">Write the terms for this deal. Use {{brand}}, {{project}}, {{Fees}}, {{payment}}, {{deal_type}}, or {{email}} in your reusable template; values fill in from this deal. Each generated link opens only its terms. Generating a replacement expires the previous link.</p>
           <label>Terms for ${esc(e.brand)}<textarea id="agreementTerms" rows="12" maxlength="20000" placeholder="Add your reusable terms in the Media kit settings below, or write the terms for this deal." style="width:100%;font:inherit;line-height:1.5">${esc(draft)}</textarea></label>
           <div class="row" style="margin-top:10px"><button class="main" type="button" data-agree-create>${docs.length ? "Generate replacement link" : "Generate private link"}</button><button type="button" data-agree-template>Save this text as reusable template</button>${shared ? `<button type="button" data-agree-copy>Copy link</button>` : ""}</div>
           ${shared ? `<p class="small"><a href="${esc(shared)}" target="_blank" rel="noopener">${esc(shared)}</a></p>` : ""}
@@ -515,7 +519,8 @@
         ${prods.length ? `<div class="list">${prods.map(p => `<div class="row"><img class="thumb" onerror="this.style.visibility='hidden'" src="${esc(img(p.variants[0]?.image))}" alt="" referrerpolicy="no-referrer"><b>${esc(p.name)}</b>${p.hidden ? ` <span class="pill" style="background:#f1ece8;color:#6b5a52" title="Not on the website yet — goes live with its collab reel">🙈 Hidden until reel is live</span>` : ""}<span class="muted small">${(p.category || []).map(catName).map(esc).join(" · ")}</span><button data-edit="${p.id}">Edit</button></div>`).join("")}</div>` : `<p class="muted" style="margin:0">Confirm the collab, then add the product they're sending: paste its link and the photo, name and categories fill in.</p>`}
         ${editing ? productForm(e) : ""}
       </section>
-      <section class="card" data-fold="reel"><h2>${reelsOwed(e) > 1 || moreReels.length ? `Reels <span class="hint">${(e.reel_code ? 1 : 0) + moreReels.length} of ${Math.max(reelsOwed(e), (e.reel_code ? 1 : 0) + moreReels.length)} posted</span>` : "Reel"}</h2>
+      <section class="card" data-fold="reel"><h2>${!reelsOwed(e) && !e.reel_code ? `Posted content <span class="hint">${contentOf(e).length || ""}</span>` : reelsOwed(e) > 1 || moreReels.length ? `Reels <span class="hint">${(e.reel_code ? 1 : 0) + moreReels.length} of ${Math.max(reelsOwed(e), (e.reel_code ? 1 : 0) + moreReels.length)} posted</span>` : "Reel"}</h2>
+        <div data-reelpart ${!reelsOwed(e) && !e.reel_code ? "hidden" : ""}>
         ${e.reel_code ? `<p style="margin:0 0 10px">${e.pitched === "1" && !["live", "shot", "edited", "delivered", "closed"].includes(e.status) ? "Your reel" : moreReels.length || reelsOwed(e) > 1 ? "Reel 1" : "Reel"}: <a href="${reelUrl}" target="_blank" rel="noopener">${reelUrl}</a> · brand page: ${brandLink(e.brand) ? `<a href="${esc(brandLink(e.brand))}" target="_blank" rel="noopener">${esc(brandLink(e.brand))}</a>` : "—"}</p>` : ""}
         ${prods.length ? `<form id="reelf" class="row" style="align-items:end"><input name="link" placeholder="https://www.instagram.com/reel/…" value="${e.reel_code ? "https://www.instagram.com/reel/" + esc(e.reel_code) + "/" : ""}" style="flex:1 1 280px"><label class="small" style="flex:0 1 210px">Live date &amp; time<input name="live_on" type="datetime-local" value="${esc(dtVal(e.live_on) || nowLocal())}"></label><button class="main">${e.reel_code ? "Update reel" : "Go live →"}</button></form>
           <p class="muted small" style="margin:8px 0 0">Makes the reel page, connects it to their product${prods.length > 1 ? "s" : ""} and publishes the website. Status → Ongoing.</p>` : `<form id="reelnf" class="row" style="align-items:end"><input name="link" placeholder="https://www.instagram.com/reel/…" value="${e.reel_code ? "https://www.instagram.com/reel/" + esc(e.reel_code) + "/" : ""}" style="flex:1 1 280px"><label class="small" style="flex:0 1 210px">Live date &amp; time<input name="live_on" type="datetime-local" value="${esc(dtVal(e.live_on) || nowLocal())}"></label><button class="main">Save reel</button></form>
@@ -523,6 +528,10 @@
         ${e.reel_code ? `${extraReels(e).length ? `<ul class="vlist" style="margin:12px 0 0">${extraReels(e).map((x, i) => `<li>✅ <b>Reel ${i + 2}</b> · <a href="https://www.instagram.com/reel/${esc(x.code)}/" target="_blank" rel="noopener">${esc(reelTitle(x.code))}</a>${D.reels.some(r => codeOf(r).toLowerCase() === x.code.toLowerCase()) ? ` · <a href="${SITE}/reel/${esc(x.code)}" target="_blank" rel="noopener">reel page</a>` : ""} <span class="muted">· live ${x.live_on ? dateY(x.live_on) : "—"}</span> <button type="button" class="sbtn" data-unreel="${esc(x.code)}" aria-label="Remove this reel">✕</button></li>`).join("")}</ul>` : ""}
           <form id="reelx" class="row" style="align-items:end;margin-top:12px"><input name="link" placeholder="Reel ${moreReels.length + 2} — https://www.instagram.com/reel/…" style="flex:1 1 280px"><label class="small" style="flex:0 1 210px">Live date &amp; time<input name="live_on" type="datetime-local" value="${esc(nowLocal())}"></label><button class="main">+ Add reel ${moreReels.length + 2}</button></form>
           <p class="muted small" style="margin:8px 0 0">For brands that asked for more than one reel.${prods.length ? " Each reel gets its own page on the website, linked to this collab's products." : ""}${reelsOwed(e) > 1 ? ` Deliverables say ${reelsOwed(e)} reels.` : " Set how many in Deliverables → Collaborative reels."}</p>` : ""}
+        </div>
+        ${!reelsOwed(e) && !e.reel_code ? `<p class="muted small" style="margin:0 0 10px">No reel in this deal's Deliverables — add the story / post links below. Doing a reel after all? Tick <b>Collaborative reels</b> in Deliverables.</p>` : `<h3 class="small" style="margin:16px 0 6px">Stories &amp; posts</h3>`}
+        ${contentOf(e).length ? `<ul class="vlist" style="margin:0 0 10px">${contentOf(e).map((c, i) => `<li>✅ <b>${CKIND[c.kind] || CKIND.other}</b> · ${link(c.link)} <span class="muted">· ${c.date ? dateY(c.date) : "—"}</span> <button type="button" class="sbtn" data-uncontent="${i}" aria-label="Remove">✕</button></li>`).join("")}</ul>` : ""}
+        <form id="contf" class="row" style="align-items:end"><label class="small" style="flex:0 1 120px">Type<select name="kind">${Object.entries(CKIND).map(([k, t]) => `<option value="${k}">${t}</option>`).join("")}</select></label><input name="link" placeholder="Story / post link (instagram.com/stories/… or /p/…)" style="flex:1 1 260px"><label class="small" style="flex:0 1 210px">Posted on<input name="date" type="datetime-local" value="${esc(nowLocal())}"></label><button class="main">+ Add</button></form>
       </section>
       <section class="card" data-fold="trials"><h2>Trial reels <span class="hint">${trialsOf(e).length || ""}</span><span class="muted small" style="font-weight:500">· just for your record, no page on the website</span></h2>
         ${!editCard.has("trials") ? `${trialsOf(e).length ? `<ul class="vlist">${trialsOf(e).map(t => `<li><b>${dateY(t.date) || "—"}</b> ${link(t.link)} ${t.note ? `<span class="muted">· ${esc(t.note)}</span>` : ""}</li>`).join("")}</ul>` : `<p class="muted" style="margin:0">No trial reels yet.</p>`}<div style="margin-top:10px">${editBtn("trials")}</div>` : `<form id="trf" style="display:grid;gap:8px"><div class="tlist" style="display:grid;gap:8px">${(trialsOf(e).length ? trialsOf(e) : [{ date: today() }]).map(trialRow).join("")}</div>
@@ -600,7 +609,7 @@
       ["Affiliate", e.affiliate === "1" ? `💰 Yes${e.affiliate_pct ? ` · ${esc(String(e.affiliate_pct).replace(/%$/, ""))}% commission` : ""}` : ""],
       ["Products", e.no_product === "1" ? "No product involved" : itemsOf(e, prods).map(x => `${x.link ? link(x.link, x.name || "Product") : esc(x.name || "Product")}${x.value ? ` <span class="muted">· ${esc(x.value)}</span>` : ""}${e.affiliate === "1" && x.aff ? ` · ${link(x.aff, "🔗 affiliate link")}` : ""}`).join("<br>")],
       ["Total product worth", itemsOf(e, prods).length > 1 ? esc(e.product_value) : ""],
-      ["Payment deadline", dateY(e.payment_due)], ["Shoot by", dateY(e.shoot_by)], ["Post by" + (reelsOwed(e) > 1 ? " (reel 1)" : ""), dateY(e.post_by)], ...reelDays(e).slice(0, reelsOwed(e) - 1).map((d, k) => [`Post by (reel ${k + 2})`, dateY(d)]),
+      ["Payment deadline", dateY(e.payment_due)], ["Shoot by", dateY(e.shoot_by)], ["Post by" + (reelsOwed(e) > 1 ? " (reel 1)" : ""), dateY(e.post_by)], ...reelDays(e).slice(0, Math.max(0, reelsOwed(e) - 1)).map((d, k) => [`Post by (reel ${k + 2})`, dateY(d)]),
       ["Product dispatched", dateY(e.dispatched_on)], ["Product received", dateY(e.received_on)], ["Draft submitted", dateY(e.draft_on)],
       ["Reel went live", dateY(e.live_on)], ["Collab added", dateY(e.collab_on)], ["Payment received", dateY(e.paid_on)],
       ["Product", e.return_product === "1" ? (e.returned_on ? `↩ Sent back to the brand on ${dateY(e.returned_on)}` : "↩ Goes back to the brand — not sent yet") : ""],
@@ -812,16 +821,17 @@
     const t = Number(n >> 23n) + 1314220021721; return t > 1.3e12 && t < Date.now() + 864e5 ? new Date(t).toLocaleDateString("en-CA") : ""; } catch { return ""; } };
   const ymd = d => d.toLocaleDateString("en-CA");
   function calItems() {
-    const open = e => ["confirmed", "product", "live", "shot", "edited"].includes(e.status) && reelsOfDeal(e).length < reelsOwed(e);
+    const done = e => reelsOfDeal(e).length + (reelsOwed(e) ? 0 : contentOf(e).length), slots = e => Math.max(1, reelsOwed(e));
+    const open = e => ["confirmed", "product", "live", "shot", "edited"].includes(e.status) && done(e) < slots(e);
     // open ideas go in the tray until they get a date; a posted idea shows on its date (it isn't waiting any more)
     const ideas = (D.ideas || []).filter(i => ["idea", "planned", "toshoot", "shot"].includes(i.status) || (i.status === "posted" && i.post_on));
     const deals = D.enquiries.filter(open);
     const sched = [], tray = [];
     ideas.forEach(i => (i.post_on ? sched : tray).push({ key: "idea:" + i.id, kind: "idea", id: i.id, day: i.post_on || "", label: i.text, sub: (ISTAT[i.status] || "") + (i.type ? " · " + ITYPE[i.type] : ""), cls: i.status === "posted" ? "c-posted" : "c-idea", done: i.status === "posted" }));
     // a deal gets one calendar slot per reel it owes (Deliverables → Collaborative reels × N); reel 1 is the deal's "Post by", the rest live in reel_days
-    deals.forEach(e => { const n = reelsOwed(e), extra = reelDays(e);
-      for (let k = reelsOfDeal(e).length; k < n; k++) { const day = k ? day10(extra[k - 1]) : day10(e.post_by);
-        (day ? sched : tray).push({ key: `deal:${e.id}:${k}`, kind: "deal", id: e.id, day, label: `🤝 ${e.brand}${n > 1 ? ` · reel ${k + 1}/${n}` : ""}`, sub: `${e.package || TYPE_SHORT[typeOf(e)]} · ${STATUS[e.status]}`, cls: "c-deal" }); } });
+    deals.forEach(e => { const n = slots(e), extra = reelDays(e);
+      for (let k = done(e); k < n; k++) { const day = k ? day10(extra[k - 1]) : day10(e.post_by);
+        (day ? sched : tray).push({ key: `deal:${e.id}:${k}`, kind: "deal", id: e.id, day, label: `🤝 ${e.brand}${n > 1 ? ` · reel ${k + 1}/${n}` : ""}`, sub: `${reelsOwed(e) ? "" : "Story / post · "}${e.package || TYPE_SHORT[typeOf(e)]} · ${STATUS[e.status]}`, cls: "c-deal" }); } });
     // posted: every reel on the website, on the day it went up on Instagram; plus collab reels that went live without a website reel
     const posted = [], seen = new Set();
     D.reels.forEach(r => { const c = codeOf(r), d = postedDay(c); if (!c || !d) return; seen.add(c.toLowerCase());
@@ -830,10 +840,11 @@
     D.enquiries.filter(e => e.live_on && !seen.has(String(e.reel_code || "").toLowerCase())).forEach(e => posted.push({ key: "live:" + e.id, kind: "live", day: day10(e.live_on), label: `🤝 ${e.brand}`, sub: "✅ Went live", cls: "c-posted", open: e.id }));
     D.enquiries.forEach(e => extraReels(e).forEach((x, i) => { if (!x.live_on || seen.has(x.code.toLowerCase())) return;
       posted.push({ key: "live:" + e.id + ":" + x.code, kind: "live", day: day10(x.live_on), label: `🤝 ${e.brand} · reel ${i + 2}`, sub: "✅ Went live", cls: "c-posted", open: e.id }); }));
+    D.enquiries.forEach(e => contentOf(e).forEach((c, i) => { if (c.date) posted.push({ key: "cont:" + e.id + ":" + i, kind: "live", day: day10(c.date), label: `🤝 ${e.brand} · ${(CKIND[c.kind] || CKIND.other).slice(2).trim()}`, sub: "✅ Posted", cls: "c-posted", open: e.id }); }));
     return { sched, tray, posted };
   }
   const day10 = v => String(v || "").slice(0, 10);
-  const reelsOwed = e => { const r = (delivOf(e).items || {}).reel; return r && r.on ? Math.max(1, Math.min(20, +r.count || 1)) : 1; };
+  const reelsOwed = e => { const r = (delivOf(e).items || {}).reel; return r && r.on ? Math.max(1, Math.min(20, +r.count || 1)) : 0; };   // 0 = no reel in this deal (stories / posts only)
   const reelDays = e => { try { const x = JSON.parse(e.reel_days || "[]"); return Array.isArray(x) ? x : []; } catch { return []; } };
   function vCal() {
     const today = ymd(new Date()); if (!calMonth) calMonth = today.slice(0, 7);
@@ -1136,7 +1147,10 @@
     });
     root.querySelectorAll("[data-status]").forEach(b => b.onclick = () => {
       const e0 = D.enquiries.find(x => x.id === +openId) || {};
-      if (b.dataset.status === "delivered" && !["delivered", "closed"].includes(e0.status) && (!e0.reel_code || !e0.live_on)) {
+      if (b.dataset.status === "delivered" && !["delivered", "closed"].includes(e0.status) && !reelsOwed(e0) && !(e0.reel_code && e0.live_on) && !contentOf(e0).length) {
+        toast("⚠ Add the story / post link + date first (Posted content card) — or Decline if it was dropped");
+        const rc = document.querySelector('[data-fold="reel"]'); if (rc) { rc.classList.remove("closed"); rc.scrollIntoView({ behavior: "smooth", block: "center" }); } return; }
+      if (b.dataset.status === "delivered" && !["delivered", "closed"].includes(e0.status) && reelsOwed(e0) && (!e0.reel_code || !e0.live_on)) {
         toast("⚠ Add the reel link + live date first (Reel card) — or Decline if it was dropped");
         const rc = document.querySelector('[data-fold="reel"]'); if (rc) { rc.classList.remove("closed"); rc.scrollIntoView({ behavior: "smooth", block: "center" }); } return; }
         if (b.dataset.status === "delivered" && !["delivered", "closed"].includes(e0.status) && reelsOfDeal(e0).length < reelsOwed(e0)) {
@@ -1226,6 +1240,12 @@
       trf.onsubmit = ev => { ev.preventDefault(); act(trf.querySelector("button.main"), async () => { await api("enquiry.update", { id: +openId, patch: { trial_reels: readTrials(trf) } }); editCard.delete("trials"); }, "Trial reels saved"); };
     }
     const brief = $("brief"); if (brief) brief.onsubmit = ev => { ev.preventDefault(); act(brief.querySelector("button.main"), async () => { await api("enquiry.update", { id: +openId, patch: Object.fromEntries(new FormData(brief)) }); editCard.delete("brief"); }, "Brief saved"); };
+    const contf = $("contf"); if (contf) contf.onsubmit = ev => { ev.preventDefault(); const e = D.enquiries.find(x => x.id === +openId), fd = new FormData(contf), l = String(fd.get("link") || "").trim();
+      if (!/^https?:\/\//.test(l)) { toast("Paste the story / post link"); return; }
+      const list = [...contentOf(e), { kind: fd.get("kind"), link: l, date: fd.get("date") }];
+      act(contf.querySelector("button"), () => api("enquiry.update", { id: e.id, patch: { content_links: JSON.stringify(list), ...(["confirmed", "product", "hold", "new"].includes(e.status) ? { status: "live" } : {}) } }), "Added ✅"); };
+    root.querySelectorAll("[data-uncontent]").forEach(b => b.onclick = () => { const e = D.enquiries.find(x => x.id === +openId), list = contentOf(e); list.splice(+b.dataset.uncontent, 1);
+      act(b, () => api("enquiry.update", { id: e.id, patch: { content_links: JSON.stringify(list) } }), "Removed"); });
     const reelx = $("reelx"); if (reelx) reelx.onsubmit = ev => { ev.preventDefault(); const e = D.enquiries.find(x => x.id === +openId), fd = new FormData(reelx);
       const m = String(fd.get("link") || "").match(/\/(?:reel|reels|p|tv)\/([A-Za-z0-9_-]{5,})/); if (!m) { toast("Paste the reel's Instagram link"); return; }
       if (reelsOfDeal(e).includes(m[1].toLowerCase())) { toast("That reel is already on this collab"); return; }

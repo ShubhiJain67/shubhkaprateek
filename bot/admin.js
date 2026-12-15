@@ -12,10 +12,40 @@ import * as store from "./store.js";
 import { brandClicks } from "./report.js";   // clicks on brand tracked links (/go/<brand code>)
 
 const STATUSES = ["new", "hold", "confirmed", "product", "live", "shot", "edited", "delivered", "closed", "declined"];   // delivered = the work is done · closed = all dues cleared too
-const DEAL_FIELDS = ["brand", "email", "package", "product_link", "message", "price", "payment", "payment_due", "product_value", "shoot_by", "post_by", "contact", "contacts", "notes", "source", "dispatched_on", "received_on", "live_on", "paid_on", "script", "non_negotiables", "instagram", "deliverables", "draft_on", "draft_link", "trial_reels", "txn_id", "payment_notes", "pitch_stats", "collab_on", "reels", "show_kit", "kit_views", "return_product", "returned_on", "deal_type", "deal_items", "no_product", "reel_code", "reel_days", "reel_lives", "affiliate", "affiliate_pct"];
+const DEAL_FIELDS = ["brand", "email", "package", "product_link", "message", "price", "payment", "payment_due", "product_value", "shoot_by", "post_by", "contact", "contacts", "notes", "source", "dispatched_on", "received_on", "live_on", "paid_on", "script", "non_negotiables", "instagram", "deliverables", "draft_on", "draft_link", "trial_reels", "txn_id", "payment_notes", "pitch_stats", "collab_on", "reels", "show_kit", "kit_views", "return_product", "returned_on", "deal_type", "deal_items", "no_product", "reel_code", "reel_days", "reel_lives", "affiliate", "affiliate_pct", "content_links"];
 const now = () => new Date().toISOString();
 const clip = (v, n = 2000) => String(v ?? "").slice(0, n);
-const LONG = { script: 20000, non_negotiables: 5000, contacts: 5000, deliverables: 5000, trial_reels: 10000 };   // fields allowed to be longer than 2,000 characters
+const LONG = { script: 20000, non_negotiables: 5000, contacts: 5000, deliverables: 5000, trial_reels: 10000, content_links: 10000 };   // fields allowed to be longer than 2,000 characters
+
+const DEFAULT_AGREEMENT_TEMPLATE = `COLLABORATION TERMS
+
+Brand: {{brand}}
+Project: {{project}}
+Agreed fee: {{Fees}}
+
+1. Scope
+This collaboration covers:
+
+Any additional deliverables or requirements must be discussed and agreed in writing.
+
+2. Requirements and script approval
+Please share all mandatory messages, product details, tags, references, visual requirements, and other specific instructions before the script is approved.
+
+Script approval confirms the content direction. Requests that change the approved script or add requirements after approval may affect the schedule and may require additional work. Any additional fees will be discussed and agreed before that work begins.
+
+3. Production timeline
+We need four days after the script is approved to create the content.
+
+Delays in script approval, product delivery, feedback, information, or other items needed to complete the work may delay the content schedule. We’ll share an updated timeline if a blocker affects production.
+
+4. Content style and placement
+The content will use natural, organic positioning in ShubhKaPrateek’s usual style. It will not use loud or overly promotional messaging.
+
+5. Advertising and paid usage
+No paid advertisements will be run as part of this collaboration. The agreed placement is organic only. Any advertising, boosting, whitelisting, or other paid use of the content must be discussed and agreed in writing before it happens.
+
+6. Payment terms
+If a fee applies, 50% is due when the first draft is shared, and the remaining 50% is due when the reel goes live.`;
 const slugOf = s => String(s || "").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
 
 let ready = false;
@@ -36,7 +66,7 @@ async function tables(env) {
   try { if (!((((await env.STATS.prepare("PRAGMA table_info(ideas)").all()).results) || []).some(c => c.name === "post_on"))) await env.STATS.prepare("ALTER TABLE ideas ADD COLUMN post_on TEXT").run(); } catch {}   // the day it's planned to go live (content calendar)   // idea → the collab it's for
   // columns added later — only the missing ones are added (one quick look instead of ~25 tries every cold start)
   const have = new Set((((await env.STATS.prepare("PRAGMA table_info(enquiries)").all()).results) || []).map(c => c.name));
-  for (const col of ["payment_due TEXT", "contacts TEXT", "source TEXT", "dispatched_on TEXT", "received_on TEXT", "live_on TEXT", "paid_on TEXT", "script TEXT", "non_negotiables TEXT", "instagram TEXT", "deliverables TEXT", "draft_on TEXT", "draft_link TEXT", "trial_reels TEXT", "txn_id TEXT", "payment_notes TEXT", "pitched TEXT", "pitch_stats TEXT", "collab_on TEXT", "reels TEXT", "show_kit TEXT", "kit_views TEXT", "return_product TEXT", "returned_on TEXT", "deal_type TEXT", "deal_items TEXT", "no_product TEXT", "reel_days TEXT", "reel_lives TEXT", "affiliate TEXT", "affiliate_pct TEXT"]) { if (!have.has(col.split(" ")[0])) try { await env.STATS.prepare(`ALTER TABLE enquiries ADD COLUMN ${col}`).run(); } catch {} }
+  for (const col of ["payment_due TEXT", "contacts TEXT", "source TEXT", "dispatched_on TEXT", "received_on TEXT", "live_on TEXT", "paid_on TEXT", "script TEXT", "non_negotiables TEXT", "instagram TEXT", "deliverables TEXT", "draft_on TEXT", "draft_link TEXT", "trial_reels TEXT", "txn_id TEXT", "payment_notes TEXT", "pitched TEXT", "pitch_stats TEXT", "collab_on TEXT", "reels TEXT", "show_kit TEXT", "kit_views TEXT", "return_product TEXT", "returned_on TEXT", "deal_type TEXT", "deal_items TEXT", "no_product TEXT", "reel_days TEXT", "reel_lives TEXT", "affiliate TEXT", "affiliate_pct TEXT", "content_links TEXT"]) { if (!have.has(col.split(" ")[0])) try { await env.STATS.prepare(`ALTER TABLE enquiries ADD COLUMN ${col}`).run(); } catch {} }
   // there's no "replied" status any more: those go back to New, and their "Status → replied" log lines are dropped
   // there's no "Product received" status: those deals are Ongoing
   try { await env.STATS.batch([env.STATS.prepare("UPDATE enquiries SET status = 'live' WHERE status = 'received'"),
@@ -158,7 +188,7 @@ async function load(env, h) {
   const featuredPlan = await store.getSetting(env, "featuredPlan", []);
   let clicks = {}; try { clicks = await brandClicks(env); } catch (e) { console.error(e); }   // clicks on each brand's tracked link
   for (const b of Object.values(brands)) b.clicks = clicks[b.dbId] || { all: 0, d7: 0, d30: 0, from: {} };
-  const agreementTemplate = await store.getSetting(env, "agreementTemplate", "");
+  const agreementTemplate = await store.getSetting(env, "agreementTemplate", DEFAULT_AGREEMENT_TEMPLATE);
   for (const a of agreements) a.url = a.active && a.token ? `${env.SITE_URL || "https://shubhkaprateek.com"}/terms.html?t=${a.token}` : "";
   return { products, reels, categories, featured, brands, enquiries, events, agreements, agreementTemplate, packages, ideas, kit, kitAuto, featuredPlan };
 }
@@ -292,10 +322,11 @@ async function run(a, env, h) {
         else await store.brandId(env, e.brand);                            // gives the brand its page number if it's new
       }
     }
-    // a deal can't be marked Delivered / Closed until its reel link + live date are in (Decline it if it's dropped)
+    // a deal can't be marked Delivered / Closed until its reel (or story / post) link + date are in (Decline it if it's dropped)
     if (["delivered", "closed"].includes(status) && status !== e.status && !["delivered", "closed"].includes(e.status)) {
       const code = "reel_code" in p ? p.reel_code : e.reel_code, live = "live_on" in p ? p.live_on : e.live_on;
-      if (!code || !live) throw new Error("Add the reel link and its live date first (Reel card) — or Decline the deal if it was dropped");
+      let posted = []; try { posted = JSON.parse(("content_links" in p ? p.content_links : e.content_links) || "[]"); } catch {}   // a story / post counts too (not every deal is a reel)
+      if (!(code && live) && !(Array.isArray(posted) && posted.length)) throw new Error("Add the reel — or the story / post link — and its date first, or Decline the deal if it was dropped");
     }
     if (status && !STATUSES.includes(status)) throw new Error(`Unknown status "${status}" — the bot is older than the dashboard: run make deploy-bot`);
     if (status && STATUSES.includes(status) && status !== e.status) { sets.push("status = ?"); vals.push(status); await logEvent(env, e.id, `Status → ${status}`); }
