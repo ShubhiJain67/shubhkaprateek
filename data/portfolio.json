@@ -125,7 +125,7 @@
   "packages": [
     {
       "name": "Option 1 — Basic Reel Collaboration",
-      "price": "₹3,500",
+      "price": "₹3,000",
       "items": [
         "1 Instagram Collaborative Reel",
         "1 Instagram Story with brand mention"
@@ -133,7 +133,7 @@
     },
     {
       "name": "Option 2 — Reel Collaboration",
-      "price": "₹6000",
+      "price": "₹5000",
       "items": [
         "1 Instagram Collaborative Reel",
         "2 Instagram Stories with brand mention",
@@ -143,7 +143,7 @@
     },
     {
       "name": "Option 3 — Featured Brand Collaboration",
-      "price": "₹7,000",
+      "price": "₹6,000",
       "items": [
         "1 Instagram Collaborative Reel",
         "4 Instagram Stories with brand mention",
@@ -442,10 +442,6 @@
     }
   ],
   "current": [
-    {
-      "name": "Lotus Biscoff",
-      "link": "https://www.instagram.com/nafascollabs/"
-    },
     {
       "name": "Odd Giraffe",
       "link": ""

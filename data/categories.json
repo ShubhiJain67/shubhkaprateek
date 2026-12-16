@@ -365,5 +365,17 @@
       "circuit",
       "buzzer"
     ]
+  },
+  {
+    "id": "harry-potter",
+    "name": "Harry Potter",
+    "emoji": "🧙‍♂️",
+    "theme": true,
+    "keywords": [
+      "harry",
+      "hogwartz",
+      "dumbledore",
+      "candle"
+    ]
   }
 ]
