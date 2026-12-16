@@ -196,6 +196,7 @@
   .kit-form { display: grid; gap: 10px; margin-top: 12px; } .kit-form h3 { margin: 10px 0 0; }
   .kit-view { margin-top: 10px; } .kit-pk { padding: 8px 0; border-bottom: 1px dashed var(--line); }
   .kit-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; } .kit-stats .stat b { font-size: 20px; }
+  .note-pdf { display: inline-flex; align-items: center; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font-weight: 600; text-decoration: none; }
   .hist .note-ph { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; } .hist .note-ph img { width: 72px; height: 72px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); display: block; }
   #notef .ph-btn { cursor: pointer; background: var(--field); border-radius: 12px; padding: 11px 12px; font-weight: 600; }
   .hist .note { font-weight: 600; } .hist .note-x { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 0 4px; font-size: 12px; } .hist .note-x:hover { color: #9b2c2c; }
@@ -378,7 +379,7 @@
       .filter(([k, , doneK]) => e[k] && !e[doneK] && !["delivered", "closed", "declined"].includes(e.status))
       .map(([k, t]) => ({ d: day(e[k]), t, kind: day(e[k]) < now ? "late" : "due" }));
     const logs = ev.map(x => /^✍️ /.test(x.text) ? { d: new Date(x.at).toLocaleDateString("en-CA"), at: x.at, t: String(x.text).slice(3), kind: "note", id: x.id, files: (() => { try { return JSON.parse(x.files || "[]"); } catch { return []; } })() } : ({ d: x.at ? new Date(x.at).toLocaleDateString("en-CA") : "", at: x.at, t: String(x.text).replace(/Status → (\w+)/, (m, s) => "Status → " + (STATUS[s] || s)), kind: "log" }));
-    const row = x => `<div class="h"><b class="d">${date(x.d)}${timeOf(x.at) ? `<small class="tm">${timeOf(x.at)}</small>` : ""}</b><span class="${x.kind}">${esc(x.t)}${x.kind === "late" ? " — late" : ""}${x.kind === "log" ? ` <span class="small">· logged</span>` : ""}${x.kind === "note" ? ` <button type="button" class="note-x" data-notedel="${x.id}" aria-label="Delete note" title="Delete note">✕</button>` : ""}${(x.files || []).length ? `<span class="note-ph">${x.files.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="Photo" loading="lazy"></a>`).join("")}</span>` : ""}</span></div>`;
+    const row = x => `<div class="h"><b class="d">${date(x.d)}${timeOf(x.at) ? `<small class="tm">${timeOf(x.at)}</small>` : ""}</b><span class="${x.kind}">${esc(x.t)}${x.kind === "late" ? " — late" : ""}${x.kind === "log" ? ` <span class="small">· logged</span>` : ""}${x.kind === "note" ? ` <button type="button" class="note-x" data-notedel="${x.id}" aria-label="Delete note" title="Delete note">✕</button>` : ""}${(x.files || []).length ? `<span class="note-ph">${x.files.map(u => /\.pdf$/i.test(u) ? `<a class="note-pdf" href="${esc(u)}" target="_blank" rel="noopener">📄 PDF</a>` : `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="Photo" loading="lazy"></a>`).join("")}</span>` : ""}</span></div>`;
     const ahead = dues.filter(x => x.kind === "due").sort((a, b) => a.d.localeCompare(b.d));
     // newest first, by the exact moment (a plain date counts as midday); same moment → what happened before what was logged
     const when = x => ms(x.at || x.d);
@@ -505,7 +506,7 @@
         <section class="card" data-fold="history"><h2>History</h2>
           <form id="notef" class="row" style="align-items:end;margin-bottom:10px"><label style="flex:1;min-width:200px">✍️ Add to history<input name="text" placeholder="e.g. Shared product links with the brand" maxlength="300"></label>
             <label style="width:auto">When<input name="at" type="datetime-local" value="${esc(nowLocal())}"></label>
-            <label class="ph-btn" style="width:auto">📎 Photos<input name="photos" type="file" accept="image/*,.heic,.heif" multiple hidden></label><button class="main" type="submit">+ Add</button>
+            <label class="ph-btn" style="width:auto">📎 Photos / PDF<input name="photos" type="file" accept="image/*,.heic,.heif,application/pdf,.pdf" multiple hidden></label><button class="main" type="submit">+ Add</button>
             <span id="notefiles" class="muted small" style="flex-basis:100%"></span></form>
           ${historyOf(e, ev)}</section>
       </div>
@@ -542,7 +543,6 @@
         ${contentOf(e).length ? `<ul class="vlist" style="margin:0 0 10px">${contentOf(e).map((c, i) => `<li>✅ <b>${CKIND[c.kind] || CKIND.other}</b> · ${link(c.link)} <span class="muted">· ${c.date ? dateY(c.date) : "—"}</span> <button type="button" class="sbtn" data-uncontent="${i}" aria-label="Remove">✕</button></li>`).join("")}</ul>` : ""}
         <form id="contf" class="row" style="align-items:end"><label class="small" style="flex:0 1 120px">Type<select name="kind">${Object.entries(CKIND).map(([k, t]) => `<option value="${k}">${t}</option>`).join("")}</select></label><input name="link" placeholder="Story / post link (instagram.com/stories/… or /p/…)" style="flex:1 1 260px"><label class="small" style="flex:0 1 210px">Posted on<input name="date" type="datetime-local" value="${esc(nowLocal())}"></label><button class="main">+ Add</button></form>
       </section>
-      ${invoiceCard(e)}
       <section class="card" data-fold="trials"><h2>Trial reels <span class="hint">${trialsOf(e).length || ""}</span><span class="muted small" style="font-weight:500">· just for your record, no page on the website</span></h2>
         ${!editCard.has("trials") ? `${trialsOf(e).length ? `<ul class="vlist">${trialsOf(e).map(t => `<li><b>${dateY(t.date) || "—"}</b> ${link(t.link)} ${t.note ? `<span class="muted">· ${esc(t.note)}</span>` : ""}</li>`).join("")}</ul>` : `<p class="muted" style="margin:0">No trial reels yet.</p>`}<div style="margin-top:10px">${editBtn("trials")}</div>` : `<form id="trf" style="display:grid;gap:8px"><div class="tlist" style="display:grid;gap:8px">${(trialsOf(e).length ? trialsOf(e) : [{ date: today() }]).map(trialRow).join("")}</div>
           <div class="row"><button class="main">Save trial reels</button><button type="button" data-tadd>+ Add trial reel</button><button type="button" data-cancelcard="trials">Cancel</button></div></form>`}
@@ -1370,11 +1370,11 @@
       try { const href = agreementShareUrl?.url || b.closest(".card")?.querySelector("a[target=_blank]")?.href; await navigator.clipboard.writeText(href); toast("Terms link copied"); } catch { toast("Select and copy the link shown below"); }
     });
     const nf = $("notef"); if (nf) {
-      nf.photos.onchange = () => { const n = nf.photos.files.length; $("notefiles").textContent = n ? `📎 ${n} photo${n > 1 ? "s" : ""} attached${n > 6 ? " — only the first 6 are kept" : ""}` : ""; };
+      nf.photos.onchange = () => { const n = nf.photos.files.length; $("notefiles").textContent = n ? `📎 ${n} file${n > 1 ? "s" : ""} attached${n > 6 ? " — only the first 6 are kept" : ""}` : ""; };
       nf.onsubmit = ev => { ev.preventDefault(); const text = nf.text.value.trim(), at = nf.at.value, files = [...nf.photos.files].slice(0, 6);
         if (!text && !files.length) { toast("Write what happened or attach a photo"); return; }
         if (files.some(isHeic)) $("notefiles").textContent = "Converting iPhone (HEIC) photos…";
-        act(nf.querySelector("button.main"), async () => { let photos; try { photos = await Promise.all(files.map(shrink)); } catch (err) { toast("⚠ " + err.message); $("notefiles").textContent = ""; throw err; }
+        act(nf.querySelector("button.main"), async () => { let photos; try { photos = await Promise.all(files.map(f => /pdf/i.test(f.type) || /\.pdf$/i.test(f.name) ? new Promise((ok, no) => { if (f.size > 1.4e6) return no(new Error("That PDF is too big — keep it under 1.4 MB")); const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(new Error("Couldn't read the PDF")); r.readAsDataURL(f); }) : shrink(f))); } catch (err) { toast("⚠ " + err.message); $("notefiles").textContent = ""; throw err; }
           await api("enquiry.note", { id: +openId, text, at: at ? new Date(at).toISOString() : "", photos }); }, "✍️ Added to history"); }; }
     root.querySelectorAll("[data-notedel]").forEach(b => b.onclick = () => { if (!confirmTwice(b)) return; act(b, () => api("enquiry.noteDelete", { eventId: +b.dataset.notedel }), "Note deleted"); });
     root.querySelectorAll("[data-recv]").forEach(b => b.onclick = () => act(b, () => api("enquiry.update", { id: +openId, patch: { received_on: nowLocal() } }), "📬 Product received — status: Ongoing"));

@@ -390,12 +390,14 @@ async function run(a, env, h) {
     return load(env, h);
   }
   if (op === "enquiry.note") {
-    const photos = [].concat(a.photos || []).filter(x => /^data:image\//.test(String(x))).slice(0, 6);
-    const text = clip(a.text, 300).trim() || (photos.length ? "📎 Photo" + (photos.length > 1 ? "s" : "") : ""); if (!text) throw new Error("Write what happened first");
+    const photos = [].concat(a.photos || []).filter(x => /^data:(image\/|application\/pdf)/.test(String(x))).slice(0, 6);   // photos + PDFs (invoices)
+    if (photos.some(x => String(x).length > 1.9e6)) throw new Error("That file is too big — keep it under 1.4 MB");
+    const text = clip(a.text, 300).trim() || (photos.length ? (photos.every(x => /^data:application\/pdf/.test(x)) ? "📄 PDF" : "📎 Photo" + (photos.length > 1 ? "s" : "")) : ""); if (!text) throw new Error("Write what happened first");
     const e = await getEnquiry(env, a.id); if (!e) throw new Error("That enquiry is gone");
     const at = !isNaN(Date.parse(a.at)) ? new Date(a.at).toISOString() : now();
     const files = [];   // supporting photos (screenshots, chats, the parcel…) — stored in the database, under a random name
-    for (const ph of photos) files.push(await store.putImage(env, `note-${e.id}-${Date.now().toString(36)}-${crypto.randomUUID().slice(0, 8)}.jpg`, ph));
+    for (const ph of photos) { const pdf = /^data:application\/pdf/.test(ph);
+      files.push(await store.putImage(env, `note-${e.id}-${Date.now().toString(36)}-${crypto.randomUUID().slice(0, 8)}.${pdf ? "pdf" : "jpg"}`, ph, pdf ? "application/pdf" : "image/jpeg")); }
     await env.STATS.batch([env.STATS.prepare("INSERT INTO events (enquiry_id, at, text, files) VALUES (?, ?, ?, ?)").bind(e.id, at, "✍️ " + text, files.length ? JSON.stringify(files) : null),
       env.STATS.prepare("UPDATE enquiries SET updated = ? WHERE id = ?").bind(now(), e.id)]);
     return load(env, h);
