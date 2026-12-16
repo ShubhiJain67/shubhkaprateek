@@ -67,7 +67,7 @@ async function tables(env) {
   for (const col of ["product_ids TEXT", "post_link TEXT", "origin TEXT", "slot INTEGER"]) try { if (!((((await env.STATS.prepare("PRAGMA table_info(ideas)").all()).results) || []).some(c => c.name === col.split(" ")[0]))) await env.STATS.prepare(`ALTER TABLE ideas ADD COLUMN ${col}`).run(); } catch {}   // products to put live with the posted reel + its link   // the day it's planned to go live (content calendar)   // idea → the collab it's for
   // columns added later — only the missing ones are added (one quick look instead of ~25 tries every cold start)
   const have = new Set((((await env.STATS.prepare("PRAGMA table_info(enquiries)").all()).results) || []).map(c => c.name));
-  for (const col of ["payment_due TEXT", "contacts TEXT", "source TEXT", "dispatched_on TEXT", "received_on TEXT", "live_on TEXT", "paid_on TEXT", "script TEXT", "non_negotiables TEXT", "instagram TEXT", "deliverables TEXT", "draft_on TEXT", "draft_link TEXT", "trial_reels TEXT", "txn_id TEXT", "payment_notes TEXT", "pitched TEXT", "pitch_stats TEXT", "collab_on TEXT", "reels TEXT", "show_kit TEXT", "kit_views TEXT", "return_product TEXT", "returned_on TEXT", "deal_type TEXT", "deal_items TEXT", "no_product TEXT", "reel_days TEXT", "reel_lives TEXT", "affiliate TEXT", "affiliate_pct TEXT", "content_links TEXT", "invoice TEXT"]) { if (!have.has(col.split(" ")[0])) try { await env.STATS.prepare(`ALTER TABLE enquiries ADD COLUMN ${col}`).run(); } catch {} }
+  for (const col of ["payment_due TEXT", "contacts TEXT", "source TEXT", "dispatched_on TEXT", "received_on TEXT", "live_on TEXT", "paid_on TEXT", "script TEXT", "non_negotiables TEXT", "instagram TEXT", "deliverables TEXT", "draft_on TEXT", "draft_link TEXT", "trial_reels TEXT", "txn_id TEXT", "payment_notes TEXT", "pitched TEXT", "pitch_stats TEXT", "collab_on TEXT", "reels TEXT", "show_kit TEXT", "kit_views TEXT", "return_product TEXT", "returned_on TEXT", "deal_type TEXT", "deal_items TEXT", "no_product TEXT", "reel_days TEXT", "reel_lives TEXT", "affiliate TEXT", "affiliate_pct TEXT", "content_links TEXT"]) { if (!have.has(col.split(" ")[0])) try { await env.STATS.prepare(`ALTER TABLE enquiries ADD COLUMN ${col}`).run(); } catch {} }
   // there's no "replied" status any more: those go back to New, and their "Status → replied" log lines are dropped
   // there's no "Product received" status: those deals are Ongoing
   try { await env.STATS.batch([env.STATS.prepare("UPDATE enquiries SET status = 'live' WHERE status = 'received'"),
@@ -191,8 +191,7 @@ async function load(env, h) {
   for (const b of Object.values(brands)) b.clicks = clicks[b.dbId] || { all: 0, d7: 0, d30: 0, from: {} };
   const agreementTemplate = await store.getSetting(env, "agreementTemplate", DEFAULT_AGREEMENT_TEMPLATE);
   for (const a of agreements) a.url = a.active && a.token ? `${env.SITE_URL || "https://shubhkaprateek.com"}/terms.html?t=${a.token}` : "";
-  const layout = await store.getSetting(env, "layout", "merged");   // "merged" = ideas + collab reels in one Content list · "classic" = the old layout (undo)
-  return { products, reels, categories, featured, brands, enquiries, events, agreements, agreementTemplate, packages, ideas, kit, kitAuto, featuredPlan, layout };
+  return { products, reels, categories, featured, brands, enquiries, events, agreements, agreementTemplate, packages, ideas, kit, kitAuto, featuredPlan };
 }
 // Private terms use random bearer links. Admin responses may retrieve an active token for copying; the public endpoint looks it up by its SHA-256 hash.
 const tokenHash = async token => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token))), b => b.toString(16).padStart(2, "0")).join("");
@@ -255,7 +254,7 @@ async function syncKit(env, h, reels, enquiries) {
 }
 
 // ---- content pieces ⇄ collabs. A collab's reels are content pieces (rows in ideas with enquiry_id); the deal keeps its own
-// reel fields (reel_code / live_on / reels / reel_lives) in sync, so Earnings, Delivered checks, the media kit and the classic layout keep working.
+// reel fields (reel_code / live_on / reels / reel_lives) in sync, so Earnings, Delivered checks and the media kit keep working.
 const codeIn = link => ((String(link || "")).match(/\/(?:reel|reels|p|tv)\/([A-Za-z0-9_-]{5,})/) || [])[1] || "";
 async function piecesOf(env, id) { return (await env.STATS.prepare("SELECT * FROM ideas WHERE enquiry_id = ? AND status <> 'dropped' ORDER BY COALESCE(CAST(slot AS INTEGER), 99), id").bind(+id).all()).results || []; }
 // a reel went live on the deal (from the deal page) → the first piece that isn't posted yet becomes Posted with that link
@@ -371,24 +370,6 @@ async function run(a, env, h) {
     return load(env, h);
   }
   // ---- your own notes in a deal's history ("Shared product links with the brand"), at the time you pick
-  // ---- invoice details on a collab (optional): number, date, amount, notes + the invoice file (PDF / photo)
-  if (op === "enquiry.invoice") {
-    const e = await getEnquiry(env, a.id); if (!e) throw new Error("That deal is gone");
-    let inv = {}; try { inv = JSON.parse(e.invoice || "{}") || {}; } catch {}
-    if (a.remove) { if (inv.files) try { await store.deleteImageUrls(env, inv.files.map(f => f.url)); } catch {}
-      await env.STATS.prepare("UPDATE enquiries SET invoice = NULL, updated = ? WHERE id = ?").bind(now(), e.id).run(); await logEvent(env, e.id, "🧾 Invoice details removed"); return load(env, h); }
-    const f = a.invoice || {}, files = (Array.isArray(inv.files) ? inv.files : []).filter(x => !(a.dropFiles || []).includes(x.url));
-    if (a.dropFiles && a.dropFiles.length) try { await store.deleteImageUrls(env, a.dropFiles); } catch {}
-    for (const up of [].concat(a.upload || []).slice(0, 4)) {
-      const m = String(up.data || "").match(/^data:(application\/pdf|image\/(?:jpeg|png|webp));base64,/); if (!m) continue;
-      if (up.data.length > 1.9e6) throw new Error("That file is too big — keep the invoice under ~1.4 MB");
-      files.push({ name: clip(up.name, 120) || "invoice", url: await store.putImage(env, `inv-${e.id}-${Date.now().toString(36)}-${crypto.randomUUID().slice(0, 8)}.${m[1] === "application/pdf" ? "pdf" : "jpg"}`, up.data, m[1]) });
-    }
-    const out = { no: clip(f.no, 80), date: clip(f.date, 20), amount: clip(f.amount, 40), gst: clip(f.gst, 40), sent_on: clip(f.sent_on, 20), notes: clip(f.notes, 2000), files };
-    await env.STATS.prepare("UPDATE enquiries SET invoice = ?, updated = ? WHERE id = ?").bind(JSON.stringify(out), now(), e.id).run();
-    if (!e.invoice) await logEvent(env, e.id, `🧾 Invoice added${out.no ? " · " + out.no : ""}`);
-    return load(env, h);
-  }
   if (op === "enquiry.note") {
     const photos = [].concat(a.photos || []).filter(x => /^data:(image\/|application\/pdf)/.test(String(x))).slice(0, 6);   // photos + PDFs (invoices)
     if (photos.some(x => String(x).length > 1.9e6)) throw new Error("That file is too big — keep it under 1.4 MB");
@@ -486,7 +467,7 @@ async function run(a, env, h) {
     const ids = (() => { try { return JSON.parse(e.product_ids || "[]").map(Number).filter(Boolean); } catch { return []; } })();
     return run({ op: "reel.save", link: `https://www.instagram.com/reel/${code}/`, products: ids, allowEmpty: true }, env, h);
   }
-  // ---- merged layout: every collab gets one content piece per reel it owes (count worked out by the dashboard from Deliverables)
+  // ---- every collab gets one content piece per reel it owes (count worked out by the dashboard from Deliverables)
   if (op === "content.ensure") {
     await tables(env); const t = now(); let made = 0;
     for (const n of [].concat(a.needs || []).slice(0, 60)) {
@@ -514,11 +495,6 @@ async function run(a, env, h) {
       }
     }
     return { ...(await load(env, h)), made };
-  }
-  if (op === "layout.set") {   // undo / redo the merge: the pieces it made are kept unless removePieces
-    if (a.removePieces) await env.STATS.prepare("DELETE FROM ideas WHERE origin = 'deal'").run();
-    await store.setSetting(env, "layout", a.layout === "classic" ? "classic" : "merged");
-    return load(env, h);
   }
   if (op === "reels.backfill") {
     const { reels } = await S(), have = new Set(reels.map(r => codeOf(r).toLowerCase()));
