@@ -64,7 +64,7 @@ async function tables(env) {
   try { if (!((((await env.STATS.prepare("PRAGMA table_info(ideas)").all()).results) || []).some(c => c.name === "type"))) await env.STATS.prepare("ALTER TABLE ideas ADD COLUMN type TEXT").run(); } catch {}
   try { if (!((((await env.STATS.prepare("PRAGMA table_info(ideas)").all()).results) || []).some(c => c.name === "enquiry_id"))) await env.STATS.prepare("ALTER TABLE ideas ADD COLUMN enquiry_id INTEGER").run(); } catch {}
   try { if (!((((await env.STATS.prepare("PRAGMA table_info(ideas)").all()).results) || []).some(c => c.name === "post_on"))) await env.STATS.prepare("ALTER TABLE ideas ADD COLUMN post_on TEXT").run(); } catch {}
-  for (const col of ["product_ids", "post_link"]) try { if (!((((await env.STATS.prepare("PRAGMA table_info(ideas)").all()).results) || []).some(c => c.name === col))) await env.STATS.prepare(`ALTER TABLE ideas ADD COLUMN ${col} TEXT`).run(); } catch {}   // products to put live with the posted reel + its link   // the day it's planned to go live (content calendar)   // idea → the collab it's for
+  for (const col of ["product_ids TEXT", "post_link TEXT", "origin TEXT", "slot INTEGER"]) try { if (!((((await env.STATS.prepare("PRAGMA table_info(ideas)").all()).results) || []).some(c => c.name === col.split(" ")[0]))) await env.STATS.prepare(`ALTER TABLE ideas ADD COLUMN ${col}`).run(); } catch {}   // products to put live with the posted reel + its link   // the day it's planned to go live (content calendar)   // idea → the collab it's for
   // columns added later — only the missing ones are added (one quick look instead of ~25 tries every cold start)
   const have = new Set((((await env.STATS.prepare("PRAGMA table_info(enquiries)").all()).results) || []).map(c => c.name));
   for (const col of ["payment_due TEXT", "contacts TEXT", "source TEXT", "dispatched_on TEXT", "received_on TEXT", "live_on TEXT", "paid_on TEXT", "script TEXT", "non_negotiables TEXT", "instagram TEXT", "deliverables TEXT", "draft_on TEXT", "draft_link TEXT", "trial_reels TEXT", "txn_id TEXT", "payment_notes TEXT", "pitched TEXT", "pitch_stats TEXT", "collab_on TEXT", "reels TEXT", "show_kit TEXT", "kit_views TEXT", "return_product TEXT", "returned_on TEXT", "deal_type TEXT", "deal_items TEXT", "no_product TEXT", "reel_days TEXT", "reel_lives TEXT", "affiliate TEXT", "affiliate_pct TEXT", "content_links TEXT", "invoice TEXT"]) { if (!have.has(col.split(" ")[0])) try { await env.STATS.prepare(`ALTER TABLE enquiries ADD COLUMN ${col}`).run(); } catch {} }
@@ -191,7 +191,8 @@ async function load(env, h) {
   for (const b of Object.values(brands)) b.clicks = clicks[b.dbId] || { all: 0, d7: 0, d30: 0, from: {} };
   const agreementTemplate = await store.getSetting(env, "agreementTemplate", DEFAULT_AGREEMENT_TEMPLATE);
   for (const a of agreements) a.url = a.active && a.token ? `${env.SITE_URL || "https://shubhkaprateek.com"}/terms.html?t=${a.token}` : "";
-  return { products, reels, categories, featured, brands, enquiries, events, agreements, agreementTemplate, packages, ideas, kit, kitAuto, featuredPlan };
+  const layout = await store.getSetting(env, "layout", "merged");   // "merged" = ideas + collab reels in one Content list · "classic" = the old layout (undo)
+  return { products, reels, categories, featured, brands, enquiries, events, agreements, agreementTemplate, packages, ideas, kit, kitAuto, featuredPlan, layout };
 }
 // Private terms use random bearer links. Admin responses may retrieve an active token for copying; the public endpoint looks it up by its SHA-256 hash.
 const tokenHash = async token => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token))), b => b.toString(16).padStart(2, "0")).join("");
@@ -251,6 +252,26 @@ async function syncKit(env, h, reels, enquiries) {
   }
   const next = { brandCollabs, brands: brandsList, current: [...current.values()] };
   if (JSON.stringify(await store.getSetting(env, "kit", null)) !== JSON.stringify(next)) await store.setSetting(env, "kit", next);   // the media kit reads it at GET /kit
+}
+
+// ---- content pieces ⇄ collabs. A collab's reels are content pieces (rows in ideas with enquiry_id); the deal keeps its own
+// reel fields (reel_code / live_on / reels / reel_lives) in sync, so Earnings, Delivered checks, the media kit and the classic layout keep working.
+const codeIn = link => ((String(link || "")).match(/\/(?:reel|reels|p|tv)\/([A-Za-z0-9_-]{5,})/) || [])[1] || "";
+async function piecesOf(env, id) { return (await env.STATS.prepare("SELECT * FROM ideas WHERE enquiry_id = ? AND status <> 'dropped' ORDER BY COALESCE(CAST(slot AS INTEGER), 99), id").bind(+id).all()).results || []; }
+// a reel went live on the deal (from the deal page) → the first piece that isn't posted yet becomes Posted with that link
+async function pieceDone(env, id, code, liveOn) {
+  if (!code) return; const ps = await piecesOf(env, id);
+  if (ps.some(p => codeIn(p.post_link).toLowerCase() === code.toLowerCase())) return;
+  const p = ps.find(x => x.status !== "posted"); if (!p) return;
+  await env.STATS.prepare("UPDATE ideas SET status = 'posted', post_link = ?, post_on = COALESCE(post_on, ?), updated = ? WHERE id = ?").bind(`https://www.instagram.com/reel/${code}/`, String(liveOn || now()).slice(0, 10), now(), p.id).run();
+}
+// the deal's Ongoing stage follows its pieces: the least advanced piece that isn't posted
+async function dealStageFromPieces(env, id) {
+  const e = await getEnquiry(env, id); if (!e || !["live", "shot", "edited"].includes(e.status)) return;
+  const open = (await piecesOf(env, id)).filter(p => p.status !== "posted"); if (!open.length) return;
+  const rank = { idea: 0, planned: 0, toshoot: 0, shot: 1, edited: 2 }, low = Math.min(...open.map(p => rank[p.status] ?? 0));
+  const st = ["live", "shot", "edited"][low];
+  if (st !== e.status) { await env.STATS.prepare("UPDATE enquiries SET status = ?, updated = ? WHERE id = ?").bind(st, now(), e.id).run(); await logEvent(env, e.id, `Status → ${st} (from its content)`); }
 }
 
 async function run(a, env, h) {
@@ -458,9 +479,44 @@ async function run(a, env, h) {
     codes.push(code); lives[code] = liveOn;
     await env.STATS.prepare("UPDATE enquiries SET reels = ?, reel_lives = ?, updated = ? WHERE id = ?").bind(JSON.stringify(codes), JSON.stringify(lives), now(), e.id).run();
     await logEvent(env, e.id, `Reel ${codes.length + 1} live: ${code}`);
+    await pieceDone(env, e.id, code, liveOn);
     // collab with website products → this reel gets its own reel page too, linked to the same products
     const ids = (() => { try { return JSON.parse(e.product_ids || "[]").map(Number).filter(Boolean); } catch { return []; } })();
     return run({ op: "reel.save", link: `https://www.instagram.com/reel/${code}/`, products: ids, allowEmpty: true }, env, h);
+  }
+  // ---- merged layout: every collab gets one content piece per reel it owes (count worked out by the dashboard from Deliverables)
+  if (op === "content.ensure") {
+    await tables(env); const t = now(); let made = 0;
+    for (const n of [].concat(a.needs || []).slice(0, 60)) {
+      const e = await getEnquiry(env, n.id); if (!e || e.status === "declined") continue;
+      // ideas you'd already linked to this collab count as its first pieces: number them before adding any
+      let ps = await piecesOf(env, e.id);
+      if (ps.some(p => p.slot == null || p.slot === "")) { const used = new Set(ps.filter(p => p.slot != null && p.slot !== "").map(p => +p.slot)); let k = 0;
+        for (const p of ps.filter(p => p.slot == null || p.slot === "").sort((a, b) => a.id - b.id)) { while (used.has(k)) k++; used.add(k); await env.STATS.prepare("UPDATE ideas SET slot = ? WHERE id = ?").bind(k, p.id).run(); }
+        ps = await piecesOf(env, e.id); }
+      const J = (v, d) => { try { return JSON.parse(v || "") ?? d; } catch { return d; } };
+      const lives = J(e.reel_lives, {}), days = J(e.reel_days, []), pids = J(e.product_ids, []);
+      const posted = [e.pitched === "1" ? null : e.reel_code, ...[].concat(J(e.reels, []))].filter(Boolean);
+      const has = c => ps.some(p => codeIn(p.post_link).toLowerCase() === String(c).toLowerCase());
+      // reels the deal already has → pieces marked Posted (reuse an unposted piece first)
+      for (const c of posted) { if (has(c)) continue; const live = String(c === e.reel_code ? e.live_on : lives[c] || e.live_on || t).slice(0, 10);
+        const free = ps.find(p => p.status !== "posted");
+        if (free) { await env.STATS.prepare("UPDATE ideas SET status = 'posted', post_link = ?, post_on = COALESCE(post_on, ?), updated = ? WHERE id = ?").bind(`https://www.instagram.com/reel/${c}/`, live, t, free.id).run(); free.status = "posted"; free.post_link = c; }
+        else { await env.STATS.prepare("INSERT INTO ideas (created, updated, text, account, status, link, notes, type, enquiry_id, post_on, product_ids, post_link, origin, slot) VALUES (?, ?, ?, 'shubhkaprateek', 'posted', '', '', '', ?, ?, ?, ?, 'deal', ?)").bind(t, t, `${e.brand} · reel ${ps.length + 1}`, e.id, live, JSON.stringify(pids), `https://www.instagram.com/reel/${c}/`, ps.length).run(); ps.push({ status: "posted", post_link: c }); made++; } }
+      // still owed → unposted pieces, at the deal's stage
+      if (["confirmed", "product", "live", "shot", "edited"].includes(e.status)) {
+        const st = { shot: "shot", edited: "edited", live: "toshoot" }[e.status] || "planned";
+        for (let k = ps.length; k < Math.min(20, +n.count || 0); k++) {
+          const day = k ? days[k - 1] : e.post_by;
+          await env.STATS.prepare("INSERT INTO ideas (created, updated, text, account, status, link, notes, type, enquiry_id, post_on, product_ids, post_link, origin, slot) VALUES (?, ?, ?, 'shubhkaprateek', ?, '', '', '', ?, ?, ?, '', 'deal', ?)").bind(t, t, `${e.brand} · reel ${k + 1}`, st, e.id, /^\d{4}-\d{2}-\d{2}/.test(day || "") ? String(day).slice(0, 10) : null, JSON.stringify(pids), k).run(); made++; }
+      }
+    }
+    return { ...(await load(env, h)), made };
+  }
+  if (op === "layout.set") {   // undo / redo the merge: the pieces it made are kept unless removePieces
+    if (a.removePieces) await env.STATS.prepare("DELETE FROM ideas WHERE origin = 'deal'").run();
+    await store.setSetting(env, "layout", a.layout === "classic" ? "classic" : "merged");
+    return load(env, h);
   }
   if (op === "reels.backfill") {
     const { reels } = await S(), have = new Set(reels.map(r => codeOf(r).toLowerCase()));
@@ -499,6 +555,7 @@ async function run(a, env, h) {
       const liveOn = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/.test(a.liveOn || "") ? a.liveOn : null;   // date, or date + time
       await env.STATS.prepare("UPDATE enquiries SET reel_code = ?, status = CASE WHEN status IN ('delivered', 'closed', 'shot', 'edited') THEN status ELSE 'live' END, live_on = COALESCE(?, live_on, date('now')), updated = ? WHERE id = ?").bind(code, liveOn, now(), a.enquiryId).run();
       await logEvent(env, a.enquiryId, `Reel live: ${code}`);
+      await pieceDone(env, a.enquiryId, code, liveOn);
     }
     return { ...(await load(env, h)), cover: gotCover };
   }
@@ -554,7 +611,7 @@ async function run(a, env, h) {
   if (op === "idea.save") {
     await tables(env);
     const i = a.idea || {}, t = now();
-    const v = { text: clip(i.text, 2000).trim(), account: clip(i.account, 40), status: ["idea", "planned", "toshoot", "shot", "posted", "dropped"].includes(i.status) ? i.status : "idea", link: clip(i.link, 500).trim(), notes: clip(i.notes, 4000), type: ["gadget", "emotion", "us"].includes(i.type) ? i.type : "", enquiry_id: +i.enquiry_id || null };
+    const v = { text: clip(i.text, 2000).trim(), account: clip(i.account, 40), status: ["idea", "planned", "toshoot", "shot", "edited", "posted", "dropped"].includes(i.status) ? i.status : "idea", link: clip(i.link, 500).trim(), notes: clip(i.notes, 4000), type: ["gadget", "emotion", "us"].includes(i.type) ? i.type : "", enquiry_id: +i.enquiry_id || null };
     if (!v.text) throw new Error("Write the idea first");
     // products attached to the idea + the posted reel's link. Posted needs the link; the products go live with the reel.
     const prev = i.id ? await env.STATS.prepare("SELECT * FROM ideas WHERE id = ?").bind(+i.id).first() : null;
@@ -566,6 +623,18 @@ async function run(a, env, h) {
     if (i.id && "post_on" in i) await env.STATS.prepare("UPDATE ideas SET post_on = ? WHERE id = ?").bind(postOn, +i.id).run();
     if (i.id) await env.STATS.prepare("UPDATE ideas SET updated = ?, text = ?, account = ?, status = ?, link = ?, notes = ?, type = ?, enquiry_id = ?, product_ids = ?, post_link = ? WHERE id = ?").bind(t, v.text, v.account, v.status, v.link, v.notes, v.type, v.enquiry_id, JSON.stringify(pids), postLink, +i.id).run();
     else await env.STATS.prepare("INSERT INTO ideas (created, updated, text, account, status, link, notes, type, enquiry_id, post_on, product_ids, post_link) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(t, t, v.text, v.account, v.status, v.link, v.notes, v.type, v.enquiry_id, postOn, JSON.stringify(pids), postLink).run();
+    // a collab's piece: its first post date is the deal's "Post by"; its stage moves the deal's Ongoing stage
+    if (v.enquiry_id && prev && +prev.slot === 0 && "post_on" in i) await env.STATS.prepare("UPDATE enquiries SET post_by = ?, updated = ? WHERE id = ?").bind(postOn, t, v.enquiry_id).run();
+    if (v.enquiry_id && v.status !== "posted" && (!prev || prev.status !== v.status)) await dealStageFromPieces(env, v.enquiry_id);
+    if (v.enquiry_id && v.status === "posted" && (!prev || prev.status !== "posted" || prev.post_link !== postLink)) {
+      // posted collab piece → the deal gets the reel too (reel 1, or reel 2, 3…) with its live date
+      const e = await getEnquiry(env, v.enquiry_id), code = codeIn(postLink), live = postOn || t.slice(0, 10);
+      let more = []; try { more = JSON.parse((e || {}).reels || "[]"); } catch {}
+      if (e && code && ![e.reel_code, ...more].some(c => String(c || "").toLowerCase() === code.toLowerCase())) {
+        if (!e.reel_code) { await run({ op: "reel.save", code, products: pids.length ? pids : JSON.parse(e.product_ids || "[]"), allowEmpty: true, enquiryId: e.id, liveOn: live }, env, h); }
+        else await run({ op: "enquiry.addReel", id: e.id, link: `https://www.instagram.com/reel/${code}/`, liveOn: live }, env, h);
+      }
+    }
     if (v.status === "posted" && /\/(?:reel|reels|tv)\//i.test(postLink) && (!prev || prev.status !== "posted" || prev.post_link !== postLink || String(prev.product_ids || "[]") !== JSON.stringify(pids))) {
       // posted → the reel goes into Reels with these products, and they go live on the website
       await run({ op: "reel.save", link: postLink, products: pids, allowEmpty: true }, env, h);
@@ -583,7 +652,9 @@ async function run(a, env, h) {
   // ---- content calendar: drop an idea or a deal on a day (date "" = back to the "to schedule" tray)
   if (op === "cal.move") {
     const d = /^\d{4}-\d{2}-\d{2}$/.test(a.date || "") ? a.date : null;
-    if (a.kind === "idea") await env.STATS.prepare("UPDATE ideas SET post_on = ?, updated = ? WHERE id = ?").bind(d, now(), +a.id).run();
+    if (a.kind === "idea") { await env.STATS.prepare("UPDATE ideas SET post_on = ?, updated = ? WHERE id = ?").bind(d, now(), +a.id).run();
+      const p = await env.STATS.prepare("SELECT enquiry_id, slot FROM ideas WHERE id = ?").bind(+a.id).first();
+      if (p && p.enquiry_id && +p.slot === 0) await env.STATS.prepare("UPDATE enquiries SET post_by = ?, updated = ? WHERE id = ?").bind(d, now(), p.enquiry_id).run(); }
     else if (a.kind === "deal") {
       const e = await getEnquiry(env, a.id); if (!e) throw new Error("That deal is gone");
       const slot = Math.max(0, Math.min(19, +a.slot || 0)), tag = slot ? ` for reel ${slot + 1}` : "";

@@ -53,6 +53,10 @@
   label { display: grid; gap: 5px; font-size: 13px; font-weight: 600; }
   .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
   .pill { font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
+  .pill.i-idea, .pill.i-planned { background: #efe9e4; color: #5c4a42; } .pill.i-toshoot { background: #e7efff; color: #1a4fa3; } .pill.i-shot { background: #c2410c; color: #fff; }
+  .pill.i-edited { background: #0e7490; color: #fff; } .pill.i-posted { background: #1f8a4c; color: #fff; } .pill.i-dropped { background: #eee; color: #888; }
+  .etabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 4px 0 14px; } .etabs a { padding: 9px 14px; font-weight: 600; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .etabs a.on { color: var(--ink); border-color: var(--accent); }
   .s-new { background: #d9534f; color: #fff; }               /* red — needs a reply */
   .s-confirmed { background: #2f6fdb; color: #fff; }         /* blue */
   .s-product { background: #7b4fd6; color: #fff; }           /* purple */
@@ -430,10 +434,10 @@
     root.innerHTML = `<div class="app"><nav aria-label="Dashboard" class="${navOpen ? "open" : ""}">
       <div class="top"><div class="logo">ShubhKaPrateek</div><button type="button" class="burger" data-burger aria-label="Menu" aria-expanded="${navOpen}">${navOpen ? "✕" : "☰"}</button></div>
       <div class="links">
-      ${[["enquiries", "Enquiries", n], ["ideas", "Content ideas", (D.ideas || []).filter(i => ["idea", "planned", "toshoot", "shot"].includes(i.status)).length], ["cal", "Calendar"], ["money", "Earnings"], ["kit", "Media kit"], ["brands", "Brands"], ["products", "Products"], ["categories", "Categories"], ["reels", "Reels"]].map(([k, t, c]) =>
-        `<a href="#${k}" data-go="${k}" class="${view === k || (view === "enquiry" && k === "enquiries") || (view === "brand" && k === "brands") ? "on" : ""}">${t}${c ? `<span class="n">${c}</span>` : ""}</a>`).join("")}
+      ${[["enquiries", "Enquiries", n], ...(MERGED() ? [] : [["ideas", "Content ideas", (D.ideas || []).filter(i => i.origin !== "deal" && ["idea", "planned", "toshoot", "shot", "edited"].includes(i.status)).length]]), ["cal", "Calendar"], ["money", "Earnings"], ["kit", "Media kit"], ["brands", "Brands"], ["products", "Products"], ["categories", "Categories"], ["reels", "Reels"]].map(([k, t, c]) =>
+        `<a href="#${k}" data-go="${k}" class="${view === k || ((view === "enquiry" || (MERGED() && (view === "ideas" || view === "idea"))) && k === "enquiries") || (view === "brand" && k === "brands") ? "on" : ""}">${t}${c ? `<span class="n">${c}</span>` : ""}</a>`).join("")}
       <a href="${SITE}/" target="_blank" rel="noopener">Open website ↗</a>
-      <div class="foot">Saves show on the website within a few seconds.</div></div></nav><main>${body}</main></div>
+      <div class="foot">Saves show on the website within a few seconds.<br><a href="#" data-layout="${MERGED() ? "classic" : "merged"}" style="color:inherit">${MERGED() ? "↩ Back to the old layout" : "Try the merged layout (Collabs + Content)"}</a></div></div></nav><main>${body}</main></div>
       <datalist id="brandlist">${Object.values(D.brands || {}).map(b => `<option value="${esc(b.name)}">`).join("")}</datalist>`;
   }
 
@@ -450,7 +454,7 @@
     const inSub = e => !SUB || subFilter === "all" || e.status === subFilter;
     const list = D.enquiries.filter(e => inTab(e, filter) && inSub(e) && inType(e) && (!q || (e.brand + " " + e.email).toLowerCase().includes(q))).sort((a, b) => rank(a) - rank(b));
     const count = t => D.enquiries.filter(e => inTab(e, t) && inType(e)).length;
-    return `<div class="between"><h1>Enquiries</h1><div class="row"><input id="q" placeholder="Search brands…" value="${esc(q)}" style="width:220px"><button class="main" data-act="addEnq">+ Add enquiry</button></div></div>
+    return `<div class="between"><h1>Enquiries</h1><div class="row"><input id="q" placeholder="Search brands…" value="${esc(q)}" style="width:220px"><button class="main" data-act="addEnq">+ Add enquiry</button></div></div>${etabs("collab")}
       <div class="row">${["all", "new", "confirmed", "live", "delivered", "closed", "declined", "hold"].map(s =>
         `<button class="chip ${filter === s ? "on" : ""}" data-filter="${s}">${s === "all" ? "All" : STATUS[s]} ${count(s)}</button>`).join("")}</div>
       ${SUB ? `<div class="row subtabs">${SUB.map(([k, t]) => `<button class="chip ${subFilter === k ? "on" : ""}" data-sub="${k}">${t} ${D.enquiries.filter(e => inTab(e, "live") && inType(e) && (k === "all" || e.status === k)).length}</button>`).join("")}</div>` : ""}
@@ -478,7 +482,7 @@
         <a class="btn" href="${mail}">Reply by email</a>
         ${e.status !== "confirmed" && at < 1 ? `<button class="ok" data-status="confirmed">${e.pitched === "1" && e.reel_code ? "Confirm (reel is already live)" : "Confirm"}</button>` : ""}
         ${!e.received_on && e.pitched !== "1" && e.no_product !== "1" && ["confirmed", "product", "live", "shot", "edited", "hold"].includes(e.status) ? `<button data-recv>📬 Product received</button>` : ""}
-        ${e.status === "live" ? `<button data-status="shot">🎬 Mark shot</button>` : ""}${e.status === "shot" ? `<button data-status="edited">📤 Sent for approval</button><button data-status="live">Back to Ongoing</button>` : ""}${e.status === "edited" ? `<button data-status="shot">Back to Shot</button>` : ""}${["live", "shot", "edited"].includes(e.status) ? `<button class="ok" data-status="delivered">Mark delivered ✓</button>` : ""}
+        ${e.status === "live" && !MERGED() ? `<button data-status="shot">🎬 Mark shot</button>` : ""}${e.status === "shot" && !MERGED() ? `<button data-status="edited">📤 Sent for approval</button><button data-status="live">Back to Ongoing</button>` : ""}${e.status === "edited" && !MERGED() ? `<button data-status="shot">Back to Shot</button>` : ""}${["live", "shot", "edited"].includes(e.status) ? `<button class="ok" data-status="delivered">Mark delivered ✓</button>` : ""}
         ${e.status === "delivered" ? `<button class="ok" data-status="closed" title="Marks the payment received if it isn't already">Close deal — all dues cleared ✓</button><button data-status="live">Reopen (back to Ongoing)</button>` : ""}
         ${e.status === "closed" ? `<button data-status="delivered">Reopen (back to Delivered)</button>` : ""}
         ${e.status === "hold" ? (() => { // back to where it was before it went on hold
@@ -523,6 +527,7 @@
         ${prods.length ? `<div class="list">${prods.map(p => `<div class="row"><img class="thumb" onerror="this.style.visibility='hidden'" src="${esc(img(p.variants[0]?.image))}" alt="" referrerpolicy="no-referrer"><b>${esc(p.name)}</b>${p.hidden ? ` <span class="pill" style="background:#f1ece8;color:#6b5a52" title="Not on the website yet — goes live with its collab reel">🙈 Hidden until reel is live</span>` : ""}<span class="muted small">${(p.category || []).map(catName).map(esc).join(" · ")}</span><button data-edit="${p.id}">Edit</button></div>`).join("")}</div>` : `<p class="muted" style="margin:0">Confirm the collab, then add the product they're sending: paste its link and the photo, name and categories fill in.</p>`}
         ${editing ? productForm(e) : ""}
       </section>
+      ${MERGED() ? dealContentCard(e) : ""}
       <section class="card" data-fold="reel"><h2>${!reelsOwed(e) && !e.reel_code ? `Posted content <span class="hint">${contentOf(e).length || ""}</span>` : reelsOwed(e) > 1 || moreReels.length ? `Reels <span class="hint">${(e.reel_code ? 1 : 0) + moreReels.length} of ${Math.max(reelsOwed(e), (e.reel_code ? 1 : 0) + moreReels.length)} posted</span>` : "Reel"}</h2>
         <div data-reelpart ${!reelsOwed(e) && !e.reel_code ? "hidden" : ""}>
         ${e.reel_code ? `<p style="margin:0 0 10px">${e.pitched === "1" && !["live", "shot", "edited", "delivered", "closed"].includes(e.status) ? "Your reel" : moreReels.length || reelsOwed(e) > 1 ? "Reel 1" : "Reel"}: <a href="${reelUrl}" target="_blank" rel="noopener">${reelUrl}</a> · brand page: ${brandLink(e.brand) ? `<a href="${esc(brandLink(e.brand))}" target="_blank" rel="noopener">${esc(brandLink(e.brand))}</a>` : "—"}</p>` : ""}
@@ -738,7 +743,12 @@
   // ---- Content ideas for @shubhkaprateek: jot them down the moment you get them
   const ITYPE = { gadget: "🔌 Gadget", emotion: "💖 Emotion", us: "👫 More about us", "": "— No type" };
   const typeSel = (cur, css = "") => `<select name="type" style="${css}">${Object.entries(ITYPE).map(([k, t]) => `<option value="${k}" ${k === (cur || "") ? "selected" : ""}>${t}</option>`).join("")}</select>`;
-  const ISTAT = { idea: "💡 Idea", planned: "📝 Planned", toshoot: "🎥 To be shot", shot: "🎬 Shot", posted: "✅ Posted", dropped: "🗑 Dropped" };
+  const ISTAT = { idea: "💡 Idea", planned: "📝 Planned", toshoot: "🎥 To be shot", shot: "🎬 Shot", edited: "📤 Waiting for approval", posted: "✅ Posted", dropped: "🗑 Dropped" };
+  // ---- merged layout: ideas + every collab's reels are one Content list (D.layout "classic" = the old layout, one click to undo)
+  const MERGED = () => (D.layout || "merged") === "merged";
+  const ISTEPS = ["idea", "planned", "toshoot", "shot", "edited", "posted"];
+  const ipill = s => `<span class="pill i-${esc(s)}">${esc((ISTAT[s] || s).replace(/^\S+\s/, ""))}</span>`;
+  const piecesOfDeal = e => (D.ideas || []).filter(i => +i.enquiry_id === +e.id && i.status !== "dropped").sort((a, b) => ((+a.slot) || 0) - ((+b.slot) || 0) || a.id - b.id);
   // an idea can be for a collab: pick the deal (open ones first)
   const dealLabel = e => `${e.brand}${e.package ? " · " + e.package : ""}`;
   const dealSel = cur => { const open = ["new", "confirmed", "product", "live", "shot", "edited", "hold"], ds = [...D.enquiries].filter(e => e.status !== "declined" || e.id === +cur).sort((a, b) => (open.includes(b.status) - open.includes(a.status)) || b.id - a.id);
@@ -748,8 +758,76 @@
   // pick products for an idea: search + tick; ticked ones float to the top
   const prodPicker = sel => { const ps = [...D.products].sort((a, b) => (sel.includes(+b.id) - sel.includes(+a.id)) || b.id - a.id);
     return `<div class="ppick"><input type="search" data-ppq placeholder="Search products…"><div class="ppl">${ps.map(p => `<label class="ppi" data-ppn="${esc(p.name.toLowerCase())}"><input type="checkbox" name="pp" value="${p.id}" ${sel.includes(+p.id) ? "checked" : ""}><img src="${esc(img(p.variants[0]?.image))}" alt="" onerror="this.style.visibility='hidden'" referrerpolicy="no-referrer"><span>${esc(p.name)}${p.hidden ? ` <span class="muted small">🙈 hidden</span>` : ""}</span></label>`).join("")}</div></div>`; };
+  const etabs = cur => MERGED() ? `<div class="etabs"><a href="#enquiries" data-go="enquiries" class="${cur === "collab" ? "on" : ""}">🤝 Collabs <span class="muted small">${D.enquiries.filter(e => !["declined", "closed"].includes(e.status)).length}</span></a><a href="#ideas" data-go="ideas" class="${cur === "content" ? "on" : ""}">🎬 Content <span class="muted small">${(D.ideas || []).filter(i => !["posted", "dropped"].includes(i.status)).length}</span></a></div>` : "";
+  const pieceBadge = i => { const d = ideaDeal(i); return d ? `<span class="pill" style="${TYPE_PILL[typeOf(d)]}">🤝 ${esc(d.brand)}</span> ` : i.type ? `<span class="pill" style="background:#f3e8df;color:#6b4a3a">${esc(ITYPE[i.type])}</span> ` : ""; };
+  // a collab's piece is titled "Brand · reel 2" — next to the brand badge, "Reel 2" is enough
+  const pieceTitle = i => { const t = String(i.text).split("\n")[0], d = ideaDeal(i); return d && t.startsWith(d.brand + " · ") ? t.slice(d.brand.length + 3).replace(/^./, c => c.toUpperCase()) : t; };
+  const pieceSub = i => { const ps = ideaProds(i).map(prod).filter(Boolean), n = ps.length, hid = ps.filter(p => p.hidden).length;
+    return [i.post_on ? `📅 ${i.status === "posted" ? "posted" : "post on"} ${date(i.post_on)}` : "", n ? `🛍 ${n} product${n > 1 ? "s" : ""}${hid && i.status !== "posted" ? ` (${hid === n ? "" : hid + " "}hidden till posted)` : ""}` : "", i.post_link ? "✅ post link" : "", i.notes ? "📝 notes" : "", "added " + date(i.created)].filter(Boolean).join(" · "); };
+  let pieceFrom = "all", ideaAddOpen = false;
+  function vContent() {
+    const all = D.ideas || [], open = i => !["posted", "dropped"].includes(i.status);
+    const inF = i => ideaFilter === "open" ? open(i) : ideaFilter === "all" || i.status === ideaFilter;
+    const inK = i => pieceFrom === "all" || (pieceFrom === "ours" ? !i.enquiry_id : pieceFrom === "collab" ? !!i.enquiry_id : i.type === pieceFrom);
+    const inQ = i => !q || (i.text + " " + (i.notes || "") + " " + ((ideaDeal(i) || {}).brand || "")).toLowerCase().includes(q);
+    const list = all.filter(i => inF(i) && inK(i) && inQ(i)).sort((a, b) => (!!b.enquiry_id - !!a.enquiry_id) * (ideaFilter === "posted" ? 0 : 1) || String(a.post_on || "9999").localeCompare(String(b.post_on || "9999")) || b.id - a.id);
+    const cnt = f => all.filter(i => (f === "open" ? open(i) : f === "all" || i.status === f) && inK(i)).length;
+    return `<div class="between"><h1>Enquiries</h1><div class="row"><input id="q" placeholder="Search content…" value="${esc(q)}" style="width:220px"><button class="main" data-ideaaddtoggle>${ideaAddOpen ? "Close" : "+ Add idea"}</button></div></div>${etabs("content")}
+      ${ideaAddOpen ? `<form id="ideaadd" class="card" style="display:grid;gap:10px"><textarea name="text" rows="2" placeholder="Got an idea? Write it down… (⌘/Ctrl + Enter to save)" required></textarea>
+        <div class="row" style="align-items:center">${typeSel("", "width:auto")}${dealSel("").replace('<select name="enquiry_id">', '<select name="enquiry_id" style="width:auto;max-width:260px">')}<input name="link" placeholder="Inspiration link (optional)" style="flex:1;min-width:160px"><button class="main" type="submit">+ Add idea</button></div></form>` : ""}
+      <div class="row">${[["open", "Open"], ...Object.entries(ISTAT).map(([k, t]) => [k, t.replace(/^\S+\s/, "")]), ["all", "All"]].map(([k, t]) => `<button class="chip ${ideaFilter === k ? "on" : ""}" data-ifilter="${k}">${t} ${cnt(k)}</button>`).join("")}</div>
+      <div class="row">${[["all", "Everything"], ["ours", "💡 Our ideas"], ["collab", "🤝 Collab reels"], ...Object.entries(ITYPE).filter(([k]) => k)].map(([k, t]) => `<button class="chip ${pieceFrom === k ? "on" : ""}" data-pfrom="${k}">${t}</button>`).join("")}</div>
+      <div class="list">${list.map(i => `<button class="item" data-openidea="${i.id}"><span>${pieceBadge(i)}<b>${esc(pieceTitle(i).slice(0, 90))}</b><br><span class="muted small">${pieceSub(i)}</span></span>${ipill(i.status)}</button>`).join("") || `<p class="empty">${all.length ? "Nothing here." : "No content yet — add your first idea."}</p>`}</div>`;
+  }
+  // one content piece (an idea, or one of a collab's reels), laid out like a deal
+  function vIdea() {
+    const i = (D.ideas || []).find(x => x.id === +openId); if (!i) return `<p class="empty">That idea is gone. <a href="#ideas" data-go="ideas">Back</a></p>`;
+    const d = ideaDeal(i), at = ISTEPS.indexOf(i.status), next = at >= 0 && at < ISTEPS.length - 1 ? ISTEPS[at + 1] : null, ed = k => editCard.has(k);
+    const prods = ideaProds(i).map(prod).filter(Boolean);
+    return `<div class="between"><a href="#ideas" data-go="ideas" class="small" style="font-weight:600;text-decoration:none">← Content</a></div>
+      <div class="between"><h1 style="white-space:pre-wrap">${d ? esc(d.brand) + " · " : ""}${esc(pieceTitle(i))}</h1>${ipill(i.status)}</div>
+      ${d ? `<p style="margin:0">Part of the <a href="#enquiry/${d.id}" data-open="${d.id}">🤝 ${esc(d.brand)}</a> collab${d.package ? " · " + esc(d.package) : ""}</p>` : ""}
+      <div class="steps">${ISTEPS.map((s, k) => `<span class="${i.status === "dropped" ? "" : k < at ? "done" : k === at ? "now i-" + s : ""}">${ISTAT[s].replace(/^\S+\s/, "")}${k < at ? " ✓" : ""}</span>`).join("")}</div>
+      <div class="row">${next && next !== "posted" ? `<button class="ok" data-istep="${next}">${{ planned: "📝 Mark planned", toshoot: "🎥 Ready to shoot", shot: "🎬 Mark shot", edited: "📤 Sent for approval" }[next]}</button>` : ""}
+        ${i.status !== "posted" && i.status !== "dropped" ? `<button ${next === "posted" ? 'class="ok"' : ""} data-ipostnow>✅ Mark posted…</button>` : ""}
+        ${at > 0 && i.status !== "posted" ? `<button data-istep="${ISTEPS[at - 1]}">Back to ${ISTAT[ISTEPS[at - 1]].replace(/^\S+\s/, "")}</button>` : ""}
+        ${i.status === "dropped" ? `<button data-istep="idea">↺ Bring back</button>` : i.status !== "posted" ? `<button data-istep="dropped">🗑 Drop</button>` : ""}
+        <button data-ideadel="${i.id}" style="margin-left:auto">Delete</button></div>
+      <section class="card" data-fold="itext"><div class="between"><h2>Idea &amp; notes</h2>${editBtn("itext")}</div>
+        ${!ed("itext") ? kv([["Idea", `<span style="white-space:pre-wrap">${esc(i.text)}</span>`], ["Type", i.type ? ITYPE[i.type] : ""], ["Inspiration", i.link ? link(i.link) : ""], ["Notes", i.notes ? `<span style="white-space:pre-wrap">${esc(i.notes)}</span>` : ""]]) :
+        `<form id="itextf" style="display:grid;gap:10px"><textarea name="text" rows="3" required>${esc(i.text)}</textarea><div class="grid2"><label>Type${typeSel(i.type)}</label><label>Inspiration link<input name="link" value="${esc(i.link)}" placeholder="https://…"></label></div>
+          <label>Notes <span class="muted small" style="font-weight:500">(hook, script, props, where to shoot)</span><textarea name="notes" rows="5">${esc(i.notes)}</textarea></label>
+          ${d && i.origin === "deal" ? "" : `<label>🤝 For a collab ${dealSel(i.enquiry_id)}</label>`}
+          <div class="row"><button class="main">Save</button><button type="button" data-cancelcard="itext">Cancel</button></div></form>`}</section>
+      <section class="card" data-fold="iprod"><div class="between"><h2>Products <span class="hint">${prods.length || ""}</span></h2>${editBtn("iprod")}</div>
+        ${!ed("iprod") ? (prods.length ? `<div class="list">${prods.map(p => `<div class="row"><img class="thumb" src="${esc(img(p.variants[0]?.image))}" alt="" onerror="this.style.visibility='hidden'" referrerpolicy="no-referrer"><b>${esc(p.name)}</b>${p.hidden ? ` <span class="pill" style="background:#f1ece8;color:#6b5a52">🙈 Hidden until posted</span>` : ""}</div>`).join("")}</div>` : `<p class="muted" style="margin:0">No products. Optional — attached products stay hidden on the website until this is posted.</p>`) :
+        `<form id="iprodf">${prodPicker(ideaProds(i))}<div class="row" style="margin-top:10px"><button class="main">Save products</button><button type="button" data-cancelcard="iprod">Cancel</button></div></form>`}</section>
+      <section class="card" data-fold="ipost"><div class="between"><h2>Post</h2></div>
+        <form id="ipostf" class="grid2"><label>📅 Post on <span class="muted small" style="font-weight:500">(calendar)</span><input type="date" name="post_on" value="${esc(i.post_on || "")}"></label>
+          <label>✅ Post link <span class="muted small" style="font-weight:500">(needed to mark it posted)</span><input name="post_link" value="${esc(i.post_link || "")}" placeholder="https://www.instagram.com/reel/…"></label>
+          <div class="row" style="grid-column:1/-1"><button class="main" type="submit">Save</button>${i.status !== "posted" ? `<button type="button" class="ok" data-ipost>✅ Save &amp; mark posted</button>` : ""}</div></form>
+        <p class="muted small" style="margin:8px 0 0">Posting adds the reel to Reels${prods.length ? " and puts its products live" : ""}${d ? `, and records it on the ${esc(d.brand)} collab` : ""}.</p></section>
+      <p class="muted small">Added ${dateY(i.created)}${i.updated && i.updated !== i.created ? ` · last changed ${dateY(i.updated)}` : ""}</p>`;
+  }
+  // the collab's reels, as content pieces, on the deal page
+  const dealContentCard = e => { const ps = piecesOfDeal(e);
+    return `<section class="card" data-fold="pieces"><div class="between"><h2>Content in this collab <span class="hint">${ps.filter(p => p.status === "posted").length} / ${ps.length} posted</span></h2><button type="button" data-addpiece>+ Add a reel</button></div>
+      ${ps.length ? `<div class="list">${ps.map((p, k) => `<button class="item" data-openidea="${p.id}"><span><b>${esc(pieceTitle(p))}</b><br><span class="muted small">${pieceSub(p)}</span></span>${ipill(p.status)}</button>`).join("")}</div>` : `<p class="muted" style="margin:0">No reels yet — they're added from Deliverables (Collaborative reels × N), or tap + Add a reel.</p>`}
+      <p class="muted small" style="margin:8px 0 0">Track shooting here: open a reel → Mark shot → Sent for approval → Mark posted (with its link). The deal's reel link, live date and Ongoing stage follow automatically.</p></section>`; };
+  // merged layout: each collab gets one content piece per reel it owes (Deliverables), and one per reel it already has
+  const ensureTried = new Set();
+  async function ensurePieces(only) {
+    if (!MERGED()) return;
+    const needs = D.enquiries.filter(e => (only == null || e.id === only) && AGREED.includes(e.status) && e.pitched !== "1").map(e => {
+      const ps = piecesOfDeal(e), owed = ["delivered", "closed"].includes(e.status) ? 0 : Math.max(reelsOwed(e), reelsOfDeal(e).length);
+      const missing = reelsOfDeal(e).filter(c => !ps.some(p => (p.post_link || "").toLowerCase().includes(c))).length;
+      return { id: e.id, count: owed, key: `${e.id}:${owed}:${missing}:${ps.length}`, short: ps.length < owed || missing > 0 };
+    }).filter(n => n.short && !ensureTried.has(n.key));
+    if (!needs.length) return; needs.forEach(n => ensureTried.add(n.key));
+    try { await api("content.ensure", { needs: needs.map(({ id, count }) => ({ id, count })) }); render(); } catch {}
+  }
   function vIdeas() {
-    const all = D.ideas || [], open = i => ["idea", "planned", "toshoot", "shot"].includes(i.status);
+    const all = (D.ideas || []).filter(i => MERGED() || i.origin !== "deal"), open = i => ["idea", "planned", "toshoot", "shot", "edited"].includes(i.status);
     const inF = i => (ideaFilter === "open" ? open(i) : ideaFilter === "all" || i.status === ideaFilter) 
       && (ideaType === "all" || (i.type || "") === ideaType)
       && (!q || (i.text + " " + (i.notes || "")).toLowerCase().includes(q));
@@ -766,7 +844,8 @@
       : `<div class="item idea-row" style="cursor:default;align-items:flex-start"><span style="flex:1;min-width:0"><span style="white-space:pre-wrap">${esc(i.text)}</span><br>
         <span class="muted small">${i.post_on ? `📅 ${date(i.post_on)} · ` : ""}${ideaDeal(i) ? `<a href="#enquiry/${i.enquiry_id}" data-open="${i.enquiry_id}">🤝 ${esc(ideaDeal(i).brand)}</a> · ` : ""}${date(i.created)}${i.link ? ` · <a href="${esc(i.link)}" target="_blank" rel="noopener">link ↗</a>` : ""}${i.post_link ? ` · <a href="${esc(i.post_link)}" target="_blank" rel="noopener">✅ post ↗</a>` : ""}${ideaProds(i).length ? ` · 🛍 ${ideaProds(i).length} product${ideaProds(i).length > 1 ? "s" : ""}${i.status === "posted" ? "" : " (hidden till posted)"}` : ""}${i.notes ? " · 📝 notes" : ""}</span></span>
         <span class="row" style="gap:6px;flex-wrap:wrap"><select data-ideatype="${i.id}" aria-label="Type" style="width:auto">${Object.entries(ITYPE).map(([k, t]) => `<option value="${k}" ${k === (i.type || "") ? "selected" : ""}>${t}</option>`).join("")}</select><select data-ideastat="${i.id}" aria-label="Status" style="width:auto">${Object.entries(ISTAT).map(([k, t]) => `<option value="${k}" ${k === i.status ? "selected" : ""}>${t}</option>`).join("")}</select><button type="button" data-ideaedit="${i.id}">Edit</button></span></div>`;
-    return `<div class="between"><h1>Content ideas</h1><input id="q" placeholder="Search ideas…" value="${esc(q)}" style="width:220px"></div>
+    const auto = (D.ideas || []).filter(i => i.origin === "deal").length;
+    return `${auto ? `<div class="card between" style="background:#fff8e6"><span class="small">The merged layout made <b>${auto}</b> collab reel${auto > 1 ? "s" : ""} — hidden here, your deals are untouched. Switching back to the merged layout brings them back.</span><button type="button" data-unmerge>Delete them for good</button></div>` : ""}<div class="between"><h1>Content ideas</h1><input id="q" placeholder="Search ideas…" value="${esc(q)}" style="width:220px"></div>
       <form id="ideaadd" class="card" style="display:grid;gap:10px"><textarea name="text" rows="2" placeholder="Got an idea? Write it down… (⌘/Ctrl + Enter to save)" required></textarea>
         <details><summary>🛍 Attach products (optional)</summary><p class="muted small">Selected products stay hidden on the website until you mark this idea Posted with its Instagram link.</p>${prodPicker([])}</details>
         <div class="row" style="align-items:center">${typeSel("", "width:auto")}${dealSel("").replace('<select name="enquiry_id">', '<select name="enquiry_id" style="width:auto;max-width:260px">')}<input name="link" placeholder="Link (optional)" style="flex:1;min-width:160px"><button class="main" type="submit">+ Add idea</button></div></form>
@@ -860,16 +939,16 @@
     const done = e => reelsOfDeal(e).length + (reelsOwed(e) ? 0 : contentOf(e).length), slots = e => Math.max(1, reelsOwed(e));
     const open = e => ["confirmed", "product", "live", "shot", "edited"].includes(e.status) && done(e) < slots(e);
     // open ideas go in the tray until they get a date; a posted idea shows on its date (it isn't waiting any more)
-    const ideas = (D.ideas || []).filter(i => ["idea", "planned", "toshoot", "shot"].includes(i.status) || (i.status === "posted" && i.post_on));
+    const ideas = (D.ideas || []).filter(i => ["idea", "planned", "toshoot", "shot", "edited"].includes(i.status) || (i.status === "posted" && i.post_on));
     const deals = D.enquiries.filter(open);
     const sched = [], tray = [];
     const trayIdeas = [];
-    ideas.forEach(i => (i.post_on ? sched : trayIdeas).push({ key: "idea:" + i.id, kind: "idea", id: i.id, day: i.post_on || "", label: i.text, sub: (ISTAT[i.status] || "") + (i.type ? " · " + ITYPE[i.type] : ""), cls: i.status === "posted" ? "c-posted" : "c-idea", done: i.status === "posted" }));
+    ideas.forEach(i => (i.post_on ? sched : trayIdeas).push({ key: "idea:" + i.id, kind: "idea", id: i.id, day: i.post_on || "", label: (i.enquiry_id && !String(i.text).includes(" · reel ") ? "🤝 " : "") + i.text, sub: (ISTAT[i.status] || "") + (i.type ? " · " + ITYPE[i.type] : ""), cls: i.status === "posted" ? "c-posted" : "c-idea", done: i.status === "posted" }));
     // a deal gets one calendar slot per reel it owes (Deliverables → Collaborative reels × N); reel 1 is the deal's "Post by", the rest live in reel_days
-    deals.forEach(e => { const n = slots(e), extra = reelDays(e);
+    deals.filter(e => !(MERGED() && piecesOfDeal(e).length)).forEach(e => { const n = slots(e), extra = reelDays(e);
       for (let k = done(e); k < n; k++) { const day = k ? day10(extra[k - 1]) : day10(e.post_by);
         (day ? sched : tray).push({ key: `deal:${e.id}:${k}`, kind: "deal", id: e.id, day, label: `🤝 ${e.brand}${n > 1 ? ` · reel ${k + 1}/${n}` : ""}`, sub: `${reelsOwed(e) ? "" : "Story / post · "}${e.package || TYPE_SHORT[typeOf(e)]} · ${STATUS[e.status]}`, cls: "c-deal" }); } });
-    tray.push(...trayIdeas);   // "To schedule": collab videos first, then your own ideas
+    tray.push(...trayIdeas.sort((a, b) => !!(D.ideas.find(x => x.id === b.id) || {}).enquiry_id - !!(D.ideas.find(x => x.id === a.id) || {}).enquiry_id));   // "To schedule": collab videos first, then your own ideas
     // posted: every reel on the website, on the day it went up on Instagram; plus collab reels that went live without a website reel
     const posted = [], seen = new Set();
     D.reels.forEach(r => { const c = codeOf(r), d = postedDay(c); if (!c || !d) return; seen.add(c.toLowerCase());
@@ -1103,8 +1182,9 @@
 
   function render() {
     if (!D) return;
-    const body = view === "enquiry" ? vEnquiry() : view === "products" ? vProducts() : view === "reels" ? vReels() : view === "brands" ? vBrands() : view === "brand" ? vBrand() : view === "categories" ? vCategories() : view === "money" ? vMoney() : view === "ideas" ? vIdeas() : view === "kit" ? vKit() : view === "cal" ? vCal() : vEnquiries();
+    const body = view === "idea" ? vIdea() : view === "ideas" && MERGED() ? vContent() : view === "enquiry" ? vEnquiry() : view === "products" ? vProducts() : view === "reels" ? vReels() : view === "brands" ? vBrands() : view === "brand" ? vBrand() : view === "categories" ? vCategories() : view === "money" ? vMoney() : view === "ideas" ? vIdeas() : view === "kit" ? vKit() : view === "cal" ? vCal() : vEnquiries();
     shell(body);
+    if (view === "enquiry" && openId) setTimeout(() => ensurePieces(+openId), 0);
     if (view === "enquiry") applyFolds();
     const qi = $("q"); if (qi) { qi.oninput = () => { q = qi.value.trim().toLowerCase(); const pos = qi.selectionStart; render(); const n = $("q"); n.focus(); n.setSelectionRange(pos, pos); }; }
     wire();
@@ -1153,7 +1233,7 @@
     root.querySelectorAll("form[data-kitsec]").forEach(f => f.onsubmit = ev => { ev.preventDefault(); const sec = f.dataset.kitsec, kit = kitClean(kitFromForm(f));
       act(f.querySelector("button.main"), async () => { await api("kit.save", { kit }); kitEdit.delete(sec); delete kitWork[sec]; }, "Saved — live on the media kit"); });
     // content ideas
-    const saveIdea = idea => api("idea.save", { idea }).then(j => { D.ideas = j.ideas; });
+    const saveIdea = idea => api("idea.save", { idea }).then(j => { if (j.ideas) D.ideas = j.ideas; });
     const wireIdeaPicker = f => { const q = f.querySelector("[data-ppq]"); if (q) q.oninput = () => { const v = q.value.trim().toLowerCase(); f.querySelectorAll("[data-ppn]").forEach(l => l.hidden = v && !l.dataset.ppn.includes(v)); }; };
     const ideaProductIds = f => [...f.querySelectorAll('[name="pp"]:checked')].map(x => +x.value);
     const ia = $("ideaadd"); if (ia) { wireIdeaPicker(ia); ia.onsubmit = ev => { ev.preventDefault(); const v = Object.fromEntries(new FormData(ia)); delete v.pp; v.product_ids = ideaProductIds(ia); if (!v.text.trim()) return;
@@ -1178,7 +1258,29 @@
         const i0 = D.ideas.find(x => x.id === +f.dataset.ideaform) || {};
         act(f.querySelector("button.main"), async () => { await saveIdea({ id: +f.dataset.ideaform, ...v }); ideaEdit = null; }, v.status === "posted" && i0.status !== "posted" && v.product_ids.length ? "Posted — reel page + products are live 🚀" : "Saved"); }; });
     root.querySelectorAll("[data-ideadel]").forEach(b => b.onclick = () => { if (!confirmTwice(b)) return;
-      act(b, async () => { D.ideas = (await api("idea.delete", { id: +b.dataset.ideadel })).ideas; ideaEdit = null; }, "Deleted"); });
+      act(b, async () => { D.ideas = (await api("idea.delete", { id: +b.dataset.ideadel })).ideas; ideaEdit = null; if (view === "idea") { view = "ideas"; openId = null; location.hash = "ideas"; } }, "Deleted"); });
+    // merged layout: Content tab + one piece's page
+    root.querySelectorAll("[data-layout]").forEach(b => b.onclick = ev => { ev.preventDefault();
+      act(null, async () => { await api("layout.set", { layout: b.dataset.layout }); view = "enquiries"; location.hash = "enquiries"; }, b.dataset.layout === "classic" ? "↩ Back to the old layout — nothing was deleted" : "Merged layout on"); });
+    root.querySelectorAll("[data-unmerge]").forEach(b => b.onclick = () => { if (!confirmTwice(b)) return; act(b, () => api("layout.set", { layout: "classic", removePieces: true }), "Removed the collab reels the merge made"); });
+    root.querySelectorAll("[data-ideaaddtoggle]").forEach(b => b.onclick = () => { ideaAddOpen = !ideaAddOpen; render(); const t = document.querySelector("#ideaadd textarea"); if (t) t.focus(); });
+    root.querySelectorAll("[data-pfrom]").forEach(b => b.onclick = () => { pieceFrom = b.dataset.pfrom; render(); });
+    root.querySelectorAll("[data-openidea]").forEach(b => b.onclick = () => go("idea", +b.dataset.openidea));
+    const curIdea = () => (D.ideas || []).find(x => x.id === +openId);
+    root.querySelectorAll("[data-istep]").forEach(b => b.onclick = () => { const i = curIdea(); act(b, () => saveIdea({ ...i, status: b.dataset.istep }), ISTAT[b.dataset.istep]); });
+    root.querySelectorAll("[data-ipostnow]").forEach(b => b.onclick = () => { const f = $("ipostf"); f.scrollIntoView({ behavior: "smooth", block: "center" }); f.post_link.focus(); toast("Paste the post link, then ✅ Save & mark posted"); });
+    const itf = $("itextf"); if (itf) itf.onsubmit = ev => { ev.preventDefault(); const i = curIdea(), v = Object.fromEntries(new FormData(itf));
+      act(itf.querySelector("button.main"), async () => { await saveIdea({ ...i, ...v }); editCard.delete("itext"); }, "Saved"); };
+    const ipf = $("iprodf"); if (ipf) { const q2 = ipf.querySelector("[data-ppq]"); if (q2) q2.oninput = () => { const v = q2.value.trim().toLowerCase(); ipf.querySelectorAll("[data-ppn]").forEach(l => l.hidden = v && !l.dataset.ppn.includes(v)); };
+      ipf.onsubmit = ev => { ev.preventDefault(); const i = curIdea(), ids = [...ipf.querySelectorAll('[name="pp"]:checked')].map(x => +x.value);
+        act(ipf.querySelector("button.main"), async () => { await saveIdea({ ...i, product_ids: ids }); editCard.delete("iprod"); }, i.status === "posted" ? "Products saved — live with the reel" : "Products saved — hidden until it's posted"); }; }
+    const ptf = $("ipostf"); if (ptf) { const IG = /instagram\.com\/(?:[\w.]+\/)?(?:reel|reels|p|tv)\/[A-Za-z0-9_-]{5,}/i;
+      const savePost = posted => { const i = curIdea(), v = Object.fromEntries(new FormData(ptf));
+        if ((posted || i.status === "posted") && !IG.test(v.post_link || "")) { toast("Paste the post's Instagram link first"); ptf.post_link.focus(); return; }
+        act(ptf.querySelector("button.main"), () => saveIdea({ ...i, ...v, ...(posted ? { status: "posted" } : {}) }), posted ? (ideaProds(i).length ? "Posted — reel + products are live 🚀" : "Posted — added to Reels 🚀") : "Saved"); };
+      ptf.onsubmit = ev => { ev.preventDefault(); savePost(false); }; ptf.querySelectorAll("[data-ipost]").forEach(b => b.onclick = () => savePost(true)); }
+    root.querySelectorAll("[data-addpiece]").forEach(b => b.onclick = () => { const e = D.enquiries.find(x => x.id === +openId), n = piecesOfDeal(e).length + 1;
+      act(b, () => saveIdea({ text: `${e.brand} · reel ${n}`, enquiry_id: e.id, status: "planned", account: "shubhkaprateek", product_ids: e.product_ids || [] }), `Reel ${n} added`); });
     root.querySelectorAll("[data-type]").forEach(b => b.onclick = () => { typeFilter = b.dataset.type; render(); });
     const mf = $("mfrom"), mt = $("mto"); if (mf && mt) { const upd = () => { moneyFrom = mf.value; moneyTo = mt.value; if (moneyFrom && moneyTo && moneyFrom > moneyTo) [moneyFrom, moneyTo] = [moneyTo, moneyFrom]; render(); }; mf.onchange = upd; mt.onchange = upd; }
     root.querySelectorAll("[data-src]").forEach(b => b.onclick = () => { srcFilter = b.dataset.src; render(); });
@@ -1452,6 +1554,7 @@
   try { await api("load"); } catch (e) { if (e.message !== "login") root.innerHTML = `<p class="empty">Couldn't load the dashboard — reload in a minute.</p>`; return; }
   const [v, id] = location.hash.slice(1).split("/"); if (v) { view = v; openId = id ? decodeURIComponent(id) : null; }
   render();
+  ensurePieces();
 })();
 </script>
 </body>
