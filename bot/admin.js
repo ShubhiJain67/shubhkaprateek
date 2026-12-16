@@ -67,7 +67,7 @@ async function tables(env) {
   for (const col of ["product_ids", "post_link"]) try { if (!((((await env.STATS.prepare("PRAGMA table_info(ideas)").all()).results) || []).some(c => c.name === col))) await env.STATS.prepare(`ALTER TABLE ideas ADD COLUMN ${col} TEXT`).run(); } catch {}   // products to put live with the posted reel + its link   // the day it's planned to go live (content calendar)   // idea → the collab it's for
   // columns added later — only the missing ones are added (one quick look instead of ~25 tries every cold start)
   const have = new Set((((await env.STATS.prepare("PRAGMA table_info(enquiries)").all()).results) || []).map(c => c.name));
-  for (const col of ["payment_due TEXT", "contacts TEXT", "source TEXT", "dispatched_on TEXT", "received_on TEXT", "live_on TEXT", "paid_on TEXT", "script TEXT", "non_negotiables TEXT", "instagram TEXT", "deliverables TEXT", "draft_on TEXT", "draft_link TEXT", "trial_reels TEXT", "txn_id TEXT", "payment_notes TEXT", "pitched TEXT", "pitch_stats TEXT", "collab_on TEXT", "reels TEXT", "show_kit TEXT", "kit_views TEXT", "return_product TEXT", "returned_on TEXT", "deal_type TEXT", "deal_items TEXT", "no_product TEXT", "reel_days TEXT", "reel_lives TEXT", "affiliate TEXT", "affiliate_pct TEXT", "content_links TEXT"]) { if (!have.has(col.split(" ")[0])) try { await env.STATS.prepare(`ALTER TABLE enquiries ADD COLUMN ${col}`).run(); } catch {} }
+  for (const col of ["payment_due TEXT", "contacts TEXT", "source TEXT", "dispatched_on TEXT", "received_on TEXT", "live_on TEXT", "paid_on TEXT", "script TEXT", "non_negotiables TEXT", "instagram TEXT", "deliverables TEXT", "draft_on TEXT", "draft_link TEXT", "trial_reels TEXT", "txn_id TEXT", "payment_notes TEXT", "pitched TEXT", "pitch_stats TEXT", "collab_on TEXT", "reels TEXT", "show_kit TEXT", "kit_views TEXT", "return_product TEXT", "returned_on TEXT", "deal_type TEXT", "deal_items TEXT", "no_product TEXT", "reel_days TEXT", "reel_lives TEXT", "affiliate TEXT", "affiliate_pct TEXT", "content_links TEXT", "invoice TEXT"]) { if (!have.has(col.split(" ")[0])) try { await env.STATS.prepare(`ALTER TABLE enquiries ADD COLUMN ${col}`).run(); } catch {} }
   // there's no "replied" status any more: those go back to New, and their "Status → replied" log lines are dropped
   // there's no "Product received" status: those deals are Ongoing
   try { await env.STATS.batch([env.STATS.prepare("UPDATE enquiries SET status = 'live' WHERE status = 'received'"),
@@ -350,6 +350,24 @@ async function run(a, env, h) {
     return load(env, h);
   }
   // ---- your own notes in a deal's history ("Shared product links with the brand"), at the time you pick
+  // ---- invoice details on a collab (optional): number, date, amount, notes + the invoice file (PDF / photo)
+  if (op === "enquiry.invoice") {
+    const e = await getEnquiry(env, a.id); if (!e) throw new Error("That deal is gone");
+    let inv = {}; try { inv = JSON.parse(e.invoice || "{}") || {}; } catch {}
+    if (a.remove) { if (inv.files) try { await store.deleteImageUrls(env, inv.files.map(f => f.url)); } catch {}
+      await env.STATS.prepare("UPDATE enquiries SET invoice = NULL, updated = ? WHERE id = ?").bind(now(), e.id).run(); await logEvent(env, e.id, "🧾 Invoice details removed"); return load(env, h); }
+    const f = a.invoice || {}, files = (Array.isArray(inv.files) ? inv.files : []).filter(x => !(a.dropFiles || []).includes(x.url));
+    if (a.dropFiles && a.dropFiles.length) try { await store.deleteImageUrls(env, a.dropFiles); } catch {}
+    for (const up of [].concat(a.upload || []).slice(0, 4)) {
+      const m = String(up.data || "").match(/^data:(application\/pdf|image\/(?:jpeg|png|webp));base64,/); if (!m) continue;
+      if (up.data.length > 1.9e6) throw new Error("That file is too big — keep the invoice under ~1.4 MB");
+      files.push({ name: clip(up.name, 120) || "invoice", url: await store.putImage(env, `inv-${e.id}-${Date.now().toString(36)}-${crypto.randomUUID().slice(0, 8)}.${m[1] === "application/pdf" ? "pdf" : "jpg"}`, up.data, m[1]) });
+    }
+    const out = { no: clip(f.no, 80), date: clip(f.date, 20), amount: clip(f.amount, 40), gst: clip(f.gst, 40), sent_on: clip(f.sent_on, 20), notes: clip(f.notes, 2000), files };
+    await env.STATS.prepare("UPDATE enquiries SET invoice = ?, updated = ? WHERE id = ?").bind(JSON.stringify(out), now(), e.id).run();
+    if (!e.invoice) await logEvent(env, e.id, `🧾 Invoice added${out.no ? " · " + out.no : ""}`);
+    return load(env, h);
+  }
   if (op === "enquiry.note") {
     const photos = [].concat(a.photos || []).filter(x => /^data:image\//.test(String(x))).slice(0, 6);
     const text = clip(a.text, 300).trim() || (photos.length ? "📎 Photo" + (photos.length > 1 ? "s" : "") : ""); if (!text) throw new Error("Write what happened first");
@@ -442,15 +460,24 @@ async function run(a, env, h) {
     await logEvent(env, e.id, `Reel ${codes.length + 1} live: ${code}`);
     // collab with website products → this reel gets its own reel page too, linked to the same products
     const ids = (() => { try { return JSON.parse(e.product_ids || "[]").map(Number).filter(Boolean); } catch { return []; } })();
-    if (ids.length) return run({ op: "reel.save", link: `https://www.instagram.com/reel/${code}/`, products: ids }, env, h);
-    return load(env, h);
+    return run({ op: "reel.save", link: `https://www.instagram.com/reel/${code}/`, products: ids, allowEmpty: true }, env, h);
+  }
+  if (op === "reels.backfill") {
+    const { reels } = await S(), have = new Set(reels.map(r => codeOf(r).toLowerCase()));
+    const ideas = await readIdeas(env), enqs = (await env.STATS.prepare("SELECT * FROM enquiries WHERE status <> 'declined'").all()).results || [];
+    const todo = [], add = (code, products, enquiryId) => { if (code && !have.has(code.toLowerCase())) { have.add(code.toLowerCase()); todo.push({ code, products, enquiryId }); } };
+    const J = (v, d) => { try { return JSON.parse(v || "") ?? d; } catch { return d; } };
+    for (const i of ideas) if (i.status === "posted") add(((i.post_link || "").match(/\/(?:reel|reels|tv)\/([A-Za-z0-9_-]{5,})/) || [])[1], J(i.product_ids, []));
+    for (const e of enqs) { const ids = J(e.product_ids, []); if (e.pitched !== "1") add(e.reel_code, ids); for (const c of [].concat(J(e.reels, []))) add(c, ids); }
+    for (const t of todo.slice(0, 15)) try { await run({ op: "reel.save", code: t.code, products: t.products, allowEmpty: true }, env, h); } catch {}
+    return { ...(await load(env, h)), backfilled: Math.min(todo.length, 15), left: Math.max(0, todo.length - 15) };
   }
   if (op === "reel.save") {
     const code = (String(a.link || a.code || "").match(h.REEL_RE) || [])[1] || (/^[\w-]{5,}$/.test(a.code || "") ? a.code : "");
     if (!code) throw new Error("That doesn't look like an Instagram reel link");
     const { reels } = await S(); let gotCover = true;
     const ids = [...new Set([].concat(a.products || []).map(Number).filter(Boolean))];
-    if (!ids.length) throw new Error("Pick at least one product for this reel");
+    if (!ids.length && !a.allowEmpty) throw new Error("Pick at least one product for this reel");   // ideas + collabs may add a reel with no products (it's in Reels, not on the public grid)
     let r = reels.find(x => codeOf(x).toLowerCase() === code.toLowerCase());
     const isNew = !r;
     if (isNew) {
@@ -460,7 +487,7 @@ async function run(a, env, h) {
       gotCover = false;
       if (info.cover) try { r.cover = await store.putImage(env, `cover-${code}.jpg`, await h.fetchBytes(info.cover)); gotCover = true; } catch {}
     } else {
-      r.products = ids;
+      if (ids.length || !a.allowEmpty) r.products = ids;   // an idea / collab with no products never wipes a reel's products
       if (a.title) r.title = clip(a.title, 200);
     }
     await store.writeReels(env, reels);
@@ -470,7 +497,7 @@ async function run(a, env, h) {
     if (a.enquiryId) {
       // live date: the one picked in the form, else keep the saved one, else today. A closed (delivered) deal stays closed.
       const liveOn = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/.test(a.liveOn || "") ? a.liveOn : null;   // date, or date + time
-      await env.STATS.prepare("UPDATE enquiries SET reel_code = ?, status = CASE WHEN status IN ('delivered', 'closed') THEN status ELSE 'live' END, live_on = COALESCE(?, live_on, date('now')), updated = ? WHERE id = ?").bind(code, liveOn, now(), a.enquiryId).run();
+      await env.STATS.prepare("UPDATE enquiries SET reel_code = ?, status = CASE WHEN status IN ('delivered', 'closed', 'shot', 'edited') THEN status ELSE 'live' END, live_on = COALESCE(?, live_on, date('now')), updated = ? WHERE id = ?").bind(code, liveOn, now(), a.enquiryId).run();
       await logEvent(env, a.enquiryId, `Reel live: ${code}`);
     }
     return { ...(await load(env, h)), cover: gotCover };
@@ -539,13 +566,13 @@ async function run(a, env, h) {
     if (i.id && "post_on" in i) await env.STATS.prepare("UPDATE ideas SET post_on = ? WHERE id = ?").bind(postOn, +i.id).run();
     if (i.id) await env.STATS.prepare("UPDATE ideas SET updated = ?, text = ?, account = ?, status = ?, link = ?, notes = ?, type = ?, enquiry_id = ?, product_ids = ?, post_link = ? WHERE id = ?").bind(t, v.text, v.account, v.status, v.link, v.notes, v.type, v.enquiry_id, JSON.stringify(pids), postLink, +i.id).run();
     else await env.STATS.prepare("INSERT INTO ideas (created, updated, text, account, status, link, notes, type, enquiry_id, post_on, product_ids, post_link) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(t, t, v.text, v.account, v.status, v.link, v.notes, v.type, v.enquiry_id, postOn, JSON.stringify(pids), postLink).run();
+    if (v.status === "posted" && /\/(?:reel|reels|tv)\//i.test(postLink) && (!prev || prev.status !== "posted" || prev.post_link !== postLink || String(prev.product_ids || "[]") !== JSON.stringify(pids))) {
+      // posted → the reel goes into Reels with these products, and they go live on the website
+      await run({ op: "reel.save", link: postLink, products: pids, allowEmpty: true }, env, h);
+      return load(env, h);
+    }
     if (pids.length) {
       const { products, reels } = await S(), inReel = new Set(reels.flatMap(r => (r.products || []).map(Number)));
-      if (v.status === "posted" && (!prev || prev.status !== "posted" || prev.post_link !== postLink)) {
-        // posted → the reel page goes up with these products, and they go live on the website
-        await run({ op: "reel.save", link: postLink, products: pids }, env, h);
-        return load(env, h);
-      }
       if (v.status !== "posted") {   // not posted yet → products that aren't on any reel stay off the website until it is
         const hide = products.filter(q => pids.includes(+q.id) && !q.hidden && !inReel.has(+q.id));
         if (hide.length) { hide.forEach(q => q.hidden = true); await store.writeProducts(env, products); return load(env, h); }
