@@ -90,6 +90,7 @@
   .drow .cnt { display: flex; gap: 6px; align-items: center; } .drow .cnt input { width: 70px; }
   .drow .done { display: flex; gap: 6px; align-items: center; }
   .drow.xrow { flex-wrap: nowrap; } .drow.xrow input[data-xt] { flex: 1 1 auto; min-width: 0; }
+  .qbtn { font-size: 12px; padding: 5px 10px; min-height: 0; border-radius: 8px; }
   .sbtn { width: 34px; height: 34px; min-height: 0; padding: 0; border-radius: 8px; line-height: 1; flex: none; display: inline-grid; place-items: center; text-decoration: none; }
   .trow { position: relative; display: grid; grid-template-columns: 2fr 160px 2fr; gap: 8px; align-items: center; padding-right: 84px; }
   .trow .tb { position: absolute; right: 0; top: 50%; transform: translateY(-50%); display: flex; gap: 6px; }
@@ -760,6 +761,9 @@
       <div class="list">${list.map(i => `<button class="item" data-openidea="${i.id}"><span>${pieceBadge(i)}<b>${esc(pieceTitle(i).slice(0, 90))}</b><br><span class="muted small">${pieceSub(i)}</span></span>${ipill(i.status)}</button>`).join("") || `<p class="empty">${all.length ? "Nothing here." : "No content yet — add your first idea."}</p>`}</div>`;
   }
   // one content piece (an idea, or one of a collab's reels), laid out like a deal
+  const STEPBTN = { planned: "📝 Mark planned", toshoot: "🎥 Ready to shoot", shot: "🎬 Mark shot", edited: "📤 Sent for approval" };
+  // quick stage buttons on a collab's reel (deal page): the shooting steps still ahead of it
+  const pieceQuick = p => ["dropped", "posted"].includes(p.status) ? "" : ["shot", "edited"].filter(s => ISTEPS.indexOf(s) > ISTEPS.indexOf(p.status)).map(s => `<button type="button" class="qbtn" data-pstep="${p.id}:${s}">${STEPBTN[s]}</button>`).join("") + `<button type="button" class="qbtn" data-openidea="${p.id}">✅ Posted…</button>`;
   function vIdea() {
     const i = (D.ideas || []).find(x => x.id === +openId); if (!i) return `<p class="empty">That idea is gone. <a href="#ideas" data-go="ideas">Back</a></p>`;
     const d = ideaDeal(i), at = ISTEPS.indexOf(i.status), next = at >= 0 && at < ISTEPS.length - 1 ? ISTEPS[at + 1] : null, ed = k => editCard.has(k);
@@ -768,7 +772,7 @@
       <div class="between"><h1 style="white-space:pre-wrap">${d ? esc(d.brand) + " · " : ""}${esc(pieceTitle(i))}</h1>${ipill(i.status)}</div>
       ${d ? `<p style="margin:0">Part of the <a href="#enquiry/${d.id}" data-open="${d.id}">🤝 ${esc(d.brand)}</a> collab${d.package ? " · " + esc(d.package) : ""}</p>` : ""}
       <div class="steps">${ISTEPS.map((s, k) => `<span class="${i.status === "dropped" ? "" : k < at ? "done" : k === at ? "now i-" + s : ""}">${ISTAT[s].replace(/^\S+\s/, "")}${k < at ? " ✓" : ""}</span>`).join("")}</div>
-      <div class="row">${next && next !== "posted" ? `<button class="ok" data-istep="${next}">${{ planned: "📝 Mark planned", toshoot: "🎥 Ready to shoot", shot: "🎬 Mark shot", edited: "📤 Sent for approval" }[next]}</button>` : ""}
+      <div class="row">${i.status === "dropped" || i.status === "posted" ? "" : ISTEPS.slice(at + 1).filter(s => s !== "posted").map((s, k) => `<button ${k === 0 ? 'class="ok"' : ""} data-istep="${s}">${STEPBTN[s]}</button>`).join("")}
         ${i.status !== "posted" && i.status !== "dropped" ? `<button ${next === "posted" ? 'class="ok"' : ""} data-ipostnow>✅ Mark posted…</button>` : ""}
         ${at > 0 && i.status !== "posted" ? `<button data-istep="${ISTEPS[at - 1]}">Back to ${ISTAT[ISTEPS[at - 1]].replace(/^\S+\s/, "")}</button>` : ""}
         ${i.status === "dropped" ? `<button data-istep="idea">↺ Bring back</button>` : i.status !== "posted" ? `<button data-istep="dropped">🗑 Drop</button>` : ""}
@@ -792,7 +796,7 @@
   // the collab's reels, as content pieces, on the deal page
   const dealContentCard = e => { const ps = piecesOfDeal(e);
     return `<section class="card" data-fold="pieces"><div class="between"><h2>Content in this collab <span class="hint">${ps.filter(p => p.status === "posted").length} / ${ps.length} posted</span></h2><button type="button" data-addpiece>+ Add a reel</button></div>
-      ${ps.length ? `<div class="list">${ps.map((p, k) => `<button class="item" data-openidea="${p.id}"><span><b>${esc(pieceTitle(p))}</b><br><span class="muted small">${pieceSub(p)}</span></span>${ipill(p.status)}</button>`).join("")}</div>` : `<p class="muted" style="margin:0">No reels yet — they're added from Deliverables (Collaborative reels × N), or tap + Add a reel.</p>`}
+      ${ps.length ? `<div class="list">${ps.map((p, k) => `<div class="item" style="cursor:default"><span data-openidea="${p.id}" style="cursor:pointer;flex:1;min-width:0"><b>${esc(pieceTitle(p))}</b><br><span class="muted small">${pieceSub(p)}</span></span><span class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end">${pieceQuick(p)}${ipill(p.status)}</span></div>`).join("")}</div>` : `<p class="muted" style="margin:0">No reels yet — they're added from Deliverables (Collaborative reels × N), or tap + Add a reel.</p>`}
       <p class="muted small" style="margin:8px 0 0">Track shooting here: open a reel → Mark shot → Sent for approval → Mark posted (with its link). The deal's reel link, live date and Ongoing stage follow automatically.</p></section>`; };
   // each collab gets one content piece per reel it owes (Deliverables), and one per reel it already has
   const ensureTried = new Set();
@@ -890,7 +894,9 @@
     const done = e => reelsOfDeal(e).length + (reelsOwed(e) ? 0 : contentOf(e).length), slots = e => Math.max(1, reelsOwed(e));
     const open = e => ["confirmed", "product", "live", "shot", "edited"].includes(e.status) && done(e) < slots(e);
     // open ideas go in the tray until they get a date; a posted idea shows on its date (it isn't waiting any more)
-    const ideas = (D.ideas || []).filter(i => ["idea", "planned", "toshoot", "shot", "edited"].includes(i.status) || (i.status === "posted" && i.post_on));
+    const igCode = u => (String(u || "").match(/\/(?:reel|reels|p|tv)\/([A-Za-z0-9_-]{5,})/) || [])[1] || "";
+    const inReels = new Set(D.reels.filter(r => postedDay(codeOf(r))).map(r => codeOf(r).toLowerCase()));
+    const ideas = (D.ideas || []).filter(i => ["idea", "planned", "toshoot", "shot", "edited"].includes(i.status) || (i.status === "posted" && i.post_on && !inReels.has(igCode(i.post_link).toLowerCase())));
     const deals = D.enquiries.filter(open);
     const sched = [], tray = [];
     const trayIdeas = [];
@@ -902,8 +908,10 @@
     tray.push(...trayIdeas.sort((a, b) => !!(D.ideas.find(x => x.id === b.id) || {}).enquiry_id - !!(D.ideas.find(x => x.id === a.id) || {}).enquiry_id));   // "To schedule": collab videos first, then your own ideas
     // posted: every reel on the website, on the day it went up on Instagram; plus collab reels that went live without a website reel
     const posted = [], seen = new Set();
+    // codes already on the calendar as a posted idea / collab reel (ones not in Reels) — the deal chips below skip them
+    (D.ideas || []).filter(i => i.status === "posted" && i.post_on).forEach(i => { const c = igCode(i.post_link); if (c) seen.add(c.toLowerCase()); });
     D.reels.forEach(r => { const c = codeOf(r), d = postedDay(c); if (!c || !d) return; seen.add(c.toLowerCase());
-      const deal = D.enquiries.find(e => String(e.reel_code || "").toLowerCase() === c.toLowerCase());
+      const deal = D.enquiries.find(e => reelsOfDeal(e).includes(c.toLowerCase())) || ideaDeal((D.ideas || []).find(i => igCode(i.post_link).toLowerCase() === c.toLowerCase()) || {});
       posted.push({ key: "reel:" + c, kind: "reel", day: d, label: r.title || c, sub: deal ? `✅ Posted · 🤝 ${deal.brand}` : "✅ Posted", cls: "c-posted", href: `https://www.instagram.com/reel/${c}/` }); });
     D.enquiries.filter(e => e.live_on && !seen.has(String(e.reel_code || "").toLowerCase())).forEach(e => posted.push({ key: "live:" + e.id, kind: "live", day: day10(e.live_on), label: `🤝 ${e.brand}`, sub: "✅ Went live", cls: "c-posted", open: e.id }));
     D.enquiries.forEach(e => extraReels(e).forEach((x, i) => { if (!x.live_on || seen.has(x.code.toLowerCase())) return;
@@ -1197,6 +1205,8 @@
     root.querySelectorAll("[data-ideaaddtoggle]").forEach(b => b.onclick = () => { ideaAddOpen = !ideaAddOpen; render(); const t = document.querySelector("#ideaadd textarea"); if (t) t.focus(); });
     root.querySelectorAll("[data-pfrom]").forEach(b => b.onclick = () => { pieceFrom = b.dataset.pfrom; render(); });
     root.querySelectorAll("[data-openidea]").forEach(b => b.onclick = () => go("idea", +b.dataset.openidea));
+    root.querySelectorAll("[data-pstep]").forEach(b => b.onclick = () => { const [id, st] = b.dataset.pstep.split(":"), i = (D.ideas || []).find(x => x.id === +id);
+      act(b, async () => { await saveIdea({ ...i, status: st }); await api("load"); }, ISTAT[st]); });
     const curIdea = () => (D.ideas || []).find(x => x.id === +openId);
     root.querySelectorAll("[data-istep]").forEach(b => b.onclick = () => { const i = curIdea(); act(b, () => saveIdea({ ...i, status: b.dataset.istep }), ISTAT[b.dataset.istep]); });
     root.querySelectorAll("[data-ipostnow]").forEach(b => b.onclick = () => { const f = $("ipostf"); f.scrollIntoView({ behavior: "smooth", block: "center" }); f.post_link.focus(); toast("Paste the post link, then ✅ Save & mark posted"); });

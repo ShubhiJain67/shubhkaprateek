@@ -152,7 +152,9 @@
   const brands = (k.brands || []).filter(b => has(b.name));
   const bkey = n => String(n).toLowerCase().replace(/[^a-z0-9]/g, ""), border = (k.brandOrder || []).map(bkey);
   const brank = n => { const i = border.indexOf(bkey(n)); return i < 0 ? 1e9 : i; };
-  const collabs = (k.brandCollabs || []).filter(b => has(b.code)).map(b => ({ ...b, label: b.brand }));
+  // order: the dashboard's collabOrder (reel codes, most viewed first); collabs not in it go after, newest first
+  const corder = (k.collabOrder || []).map(c => String(c).toLowerCase()), crank = c => { const i = corder.indexOf(String(c).toLowerCase()); return i < 0 ? 999 : i; };
+  const collabs = (k.brandCollabs || []).filter(b => has(b.code)).map(b => ({ ...b, label: b.brand })).sort((a, b) => crank(a.code) - crank(b.code));
   const series = (k.series || []).filter(x => has(x.title));
   if (UGC) (u.samples || []).forEach(x => { if (has(x.brand) && !brands.some(b => b.name.toLowerCase() === x.brand.toLowerCase())) brands.push({ name: x.brand, link: "" }); });   // /ugc: collab brands + UGC brands
   brands.sort((a, b) => brank(a.name) - brank(b.name));
