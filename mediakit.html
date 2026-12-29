@@ -73,6 +73,7 @@
   .pk .price { font-family: Fraunces, Georgia, serif; font-size: 22px; margin: -4px 0 10px; color: var(--pink); }
   .reel-mk .tag { position: absolute; left: 8px; top: 8px; background: var(--pink); color: #fff; font-weight: 700; font-size: 12px; padding: 4px 9px; border-radius: 999px; }
   .brands { display: flex; flex-wrap: wrap; gap: 8px; }
+  .brand-chip img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; margin: 0 8px 0 -10px; background: var(--line); flex: none; }
   .brand-chip { display: inline-flex; align-items: center; height: 40px; padding: 0 16px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-weight: 700; color: var(--ink); text-decoration: none; }
   .series-covers { display: flex; gap: 6px; margin-bottom: 12px; }
   .series-covers a { flex: 1; } .series-covers img { width: 100%; aspect-ratio: 9/16; object-fit: cover; border-radius: 10px; display: block; }
@@ -149,6 +150,9 @@
       <div class="reels-mk">${items.map(r => `<a class="reel-mk" href="${esc(r.url || `https://www.instagram.com/reel/${r.code}/`)}" target="_blank" rel="noopener">
         <img loading="lazy" src="${cover(r.code)}" alt="Reel" onerror="this.remove()">${has(r.label) ? `<span class="tag">${esc(r.label)}</span>` : ""}${has(r.views) ? `<span class="views">▶ ${esc(r.views)} views</span>` : ""}</a>`).join("")}</div>
       <button class="car-arrow next" type="button" aria-label="Next" data-dir="1">›</button></div>`;
+  // a brand chip: their logo (if saved) + name, linking to their Instagram
+  const chip = b => { const in_ = `${has(b.logo) ? `<img src="${esc(b.logo)}" alt="" loading="lazy" onerror="this.remove()">` : ""}${esc(b.name)}`;
+    return has(b.link) ? `<a class="brand-chip" href="${esc(b.link)}" target="_blank" rel="noopener">${in_}</a>` : `<span class="brand-chip">${in_}</span>`; };
   const brands = (k.brands || []).filter(b => has(b.name));
   const bkey = n => String(n).toLowerCase().replace(/[^a-z0-9]/g, ""), border = (k.brandOrder || []).map(bkey);
   const brank = n => { const i = border.indexOf(bkey(n)); return i < 0 ? 1e9 : i; };
@@ -206,9 +210,9 @@
     ${!RATES && stats.length ? section("In numbers", "Our reach",
       `<div class="stats">${stats.map(s => `<div class="stat"><b>${esc(s.value)}</b><span>${esc(s.label)}</span>${has(s.note) ? `<small>${esc(s.note)}</small>` : ""}</div>`).join("")}</div>${organic}`) : ""}
     ${(!RATES || UGC) && brands.length ? section("Trusted by", "Brands we've worked with",
-      `<div class="brands">${brands.map(b => has(b.link) ? `<a class="brand-chip" href="${esc(b.link)}" target="_blank" rel="noopener">${esc(b.name)}</a>` : `<span class="brand-chip">${esc(b.name)}</span>`).join("")}</div>`) : ""}
+      `<div class="brands">${brands.map(chip).join("")}</div>`) : ""}
     ${(!RATES || UGC) && current.length ? section("Right now", "Brands we're currently working with",
-      `<div class="brands">${current.map(b => has(b.link) ? `<a class="brand-chip" href="${esc(b.link)}" target="_blank" rel="noopener">${esc(b.name)}</a>` : `<span class="brand-chip">${esc(b.name)}</span>`).join("")}</div>`) : ""}
+      `<div class="brands">${current.map(chip).join("")}</div>`) : ""}
     ${!RATES && collabs.length ? section("Brand collabs", "Top performing brand collabs", carousel(collabs)) : ""}
     ${!RATES && series.length ? section("Series", "Top performing series", `<div class="two">${series.map(x => `<div class="card-mk series">
         ${(x.codes || []).length ? `<div class="series-covers">${x.codes.slice(0, 3).map(code => `<a href="https://www.instagram.com/reel/${esc(code)}/" target="_blank" rel="noopener"><img loading="lazy" src="${cover(code)}" alt="" onerror="this.parentNode.remove()"></a>`).join("")}</div>` : ""}

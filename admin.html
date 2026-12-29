@@ -1094,11 +1094,12 @@
       ${orphans.length ? `<details open><summary><b>⚠️ Not in any category</b><span class="n">${orphans.length}</span></summary>${orphans.map(leaf).join("")}</details>` : ""}</div>`;
   }
 
+  const blogo = (n, px = 24) => { const l = (brandRec(n) || {}).logo; return l ? `<img src="${esc(l)}" alt="" style="width:${px}px;height:${px}px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:8px" onerror="this.remove()">` : ""; };
   function vBrands() {
     const list = brandList().filter(b => !q || b.name.toLowerCase().includes(q));
     return `<div class="between"><h1>Brands <span class="muted" style="font:500 16px Inter,sans-serif">${list.length}</span></h1><input id="q" placeholder="Search brands…" value="${esc(q)}" style="width:220px"></div>
       <div class="tablebox"><table class="table"><thead><tr><th>Brand</th><th>Collabs</th><th>Products</th><th>Paid deals</th><th>Barter deals</th><th title="Clicks on their tracked link (shubhkaprateek.com/go/…), last 30 days">Link clicks</th><th>Brand page</th></tr></thead><tbody>
-      ${list.map(b => `<tr style="cursor:pointer" data-brand="${esc(b.name)}"><td><b>${esc(b.name)}</b> <a class="small" href="${esc(adsLink(b.name))}" target="_blank" rel="noopener" title="Their ads in the Meta Ad Library">📢 Ads</a></td><td>${b.enquiries.length}</td><td>${b.products.length}</td>
+      ${list.map(b => `<tr style="cursor:pointer" data-brand="${esc(b.name)}"><td>${blogo(b.name)}<b>${esc(b.name)}</b> <a class="small" href="${esc(adsLink(b.name))}" target="_blank" rel="noopener" title="Their ads in the Meta Ad Library">📢 Ads</a></td><td>${b.enquiries.length}</td><td>${b.products.length}</td>
         ${(m => `<td>${m.paidN ? `₹${m.paid.toLocaleString("en-IN")} <span class="muted small">· ${m.paidN}</span>` : `<span class="muted small">—</span>`}</td><td>${m.barterN ? `₹${m.barter.toLocaleString("en-IN")} <span class="muted small">· ${m.barterN}</span>` : `<span class="muted small">—</span>`}</td>`)(brandMoney(b))}
         <td>${(r => r && r.goLink ? `${(r.clicks || {}).d30 || 0} <span class="muted small">· ${(r.clicks || {}).all || 0} all</span>` : `<span class="muted small">no link</span>`)(brandRec(b.name))}</td>
         <td>${brandLink(b.name) ? `<a href="${esc(brandLink(b.name))}" target="_blank" rel="noopener">${esc(brandLink(b.name).replace(/^https:\/\//, ""))}</a>` : `<span class="muted small">after first product</span>`}</td></tr>`).join("")}
@@ -1127,7 +1128,7 @@
     const m = brandMoney(b);
     const reels = [...new Set(b.products.flatMap(p => reelsOf(p.id)))];
     return `<a href="#brands" data-go="brands" class="small" style="font-weight:600;text-decoration:none">← Brands</a>
-      <div class="between"><h1>${esc(b.name)}</h1><span class="row"><a class="btn" href="${esc(adsLink(b.name))}" target="_blank" rel="noopener">📢 Ads ↗</a>${brandRec(b.name) ? `<button data-brandedit="${esc(brandRec(b.name).slug)}">Edit brand</button>` : `<button data-brandnew="${esc(b.name)}">Edit brand</button>`}${brandLink(b.name) ? `<a class="btn main" href="${esc(brandLink(b.name))}" target="_blank" rel="noopener">Their brand page ↗</a>` : ""}</span></div>
+      <div class="between"><h1>${blogo(b.name, 40)}${esc(b.name)}</h1><span class="row"><a class="btn" href="${esc(adsLink(b.name))}" target="_blank" rel="noopener">📢 Ads ↗</a>${brandRec(b.name) ? `<button data-brandedit="${esc(brandRec(b.name).slug)}">Edit brand</button>` : `<button data-brandnew="${esc(b.name)}">Edit brand</button>`}${brandLink(b.name) ? `<a class="btn main" href="${esc(brandLink(b.name))}" target="_blank" rel="noopener">Their brand page ↗</a>` : ""}</span></div>
       <div class="grid2">
         <div class="card"><b style="font:700 26px Fraunces,serif">${b.enquiries.length}</b><br><span class="muted small">Collabs / enquiries</span></div>
         <div class="card"><b style="font:700 26px Fraunces,serif">₹${m.paid.toLocaleString("en-IN")}</b><br><span class="muted small">Paid deals · ${m.paidN}${m.pending ? ` · ₹${m.pending.toLocaleString("en-IN")} not received yet` : ""}</span></div>
@@ -1406,6 +1407,7 @@
       <div class="grid2">
         <label>Name<input name="name" required value="${esc(b.name)}"></label>
         <label>Instagram<input name="instagram" value="${esc(b.instagram)}" placeholder="@brand"></label>
+        <label style="grid-column:1/-1">Logo <span class="muted small" style="font-weight:500">(shows on the media kit)</span><span class="row" style="align-items:center">${b.logo ? `<img src="${esc(b.logo)}" alt="" style="width:40px;height:40px;border-radius:50%;object-fit:cover">` : ""}<input name="logo" type="file" accept="image/*" style="flex:1">${b.logo ? `<label class="small" style="display:flex;gap:6px;align-items:center;font-weight:500"><input type="checkbox" name="nologo" style="width:auto"> Remove</label>` : ""}</span></label>
         <label style="grid-column:1/-1">Website<input name="website" value="${esc(b.website)}" placeholder="https://…"></label>
         <label style="grid-column:1/-1">🔗 Their page <span class="muted small" style="font-weight:500">(where your tracked link goes — e.g. their Amazon store; empty = website, else Instagram)</span><input name="page" value="${esc(b.page || "")}" placeholder="https://www.amazon.in/stores/…" inputmode="url"></label>
         <p class="muted small" style="grid-column:1/-1;margin:0">${b.goLink ? `Tracked link: <b>${esc(b.goLink.replace(/^https?:\/\//, ""))}</b>` : "Saving a page, website or Instagram gives this brand a tracked link: shubhkaprateek.com/go/…"}</p>
@@ -1419,7 +1421,9 @@
     const f = dlg.querySelector("form"), close = () => { dlg.close(); dlg.remove(); };
     dlg.querySelectorAll("[data-x]").forEach(x => x.onclick = close); dlg.addEventListener("cancel", close);
     f.onsubmit = async ev => { ev.preventDefault(); const btn = f.querySelector("button.main"); btn.disabled = true;
-      try { await api("brand.save", { slug, brand: { name: f.name.value, instagram: f.instagram.value, website: f.website.value, ads: f.ads.value, page: f.page.value } }); close(); toast("Brand saved");
+      try { await api("brand.save", { slug, brand: { name: f.name.value, instagram: f.instagram.value, website: f.website.value, ads: f.ads.value, page: f.page.value } });
+        if (f.logo.files[0]) await api("brand.logo", { name: f.name.value, data: await shrink(f.logo.files[0]) }); else if (f.nologo && f.nologo.checked) await api("brand.logo", { name: f.name.value, remove: true });
+        close(); toast("Brand saved");
         if (view === "brand") { openId = f.name.value.trim(); location.hash = "brand/" + encodeURIComponent(openId); } render(); } catch { btn.disabled = false; } };
     dlg.showModal(); f.name.focus();
   }

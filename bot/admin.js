@@ -235,10 +235,11 @@ async function syncKit(env, h, reels, enquiries) {
   collabs.sort((a, b) => b.id - a.id);
   const brandCollabs = collabs.map(({ brand, code, cover, views }) => ({ brand, code, views, ...(cover ? { cover } : {}) }));
   const ig = v => !v ? "" : /^https?:/.test(v) ? v : "https://www.instagram.com/" + String(v).replace(/^@/, "") + "/";
+  const B = await store.readBrands(env), logoOf = n => (Object.values(B).find(b => String(b.name || "").trim().toLowerCase() === String(n).trim().toLowerCase()) || {}).logo || "";
   const brandsSeen = new Map();
   for (const c of collabs) if (!brandsSeen.has(c.brand.toLowerCase())) {
     const e = shown.find(x => String(x.brand || "").trim().toLowerCase() === c.brand.toLowerCase() && x.instagram);
-    brandsSeen.set(c.brand.toLowerCase(), { name: c.brand, link: e ? ig(e.instagram) : "" });
+    brandsSeen.set(c.brand.toLowerCase(), { name: c.brand, link: e ? ig(e.instagram) : "", logo: logoOf(c.brand) });
   }
   const brandsList = [...brandsSeen.values()];
   // "Brands we're currently working with": open deals (confirmed / ongoing) whose reel isn't out yet — untick "Show on media kit" to hide one
@@ -247,7 +248,7 @@ async function syncKit(env, h, reels, enquiries) {
     const name = String(e.brand || "").trim();
     if (!name || !["confirmed", "product", "live", "shot", "edited"].includes(e.status) || e.live_on || e.show_kit === "0" || current.has(name.toLowerCase())) continue;
     const withIg = enquiries.find(x => String(x.brand || "").trim().toLowerCase() === name.toLowerCase() && x.instagram);
-    current.set(name.toLowerCase(), { name, link: withIg ? ig(withIg.instagram) : "" });
+    current.set(name.toLowerCase(), { name, link: withIg ? ig(withIg.instagram) : "", logo: logoOf(name) });
   }
   const next = { brandCollabs, brands: brandsList, current: [...current.values()] };
   if (JSON.stringify(await store.getSetting(env, "kit", null)) !== JSON.stringify(next)) await store.setSetting(env, "kit", next);   // the media kit reads it at GET /kit
@@ -657,6 +658,15 @@ async function run(a, env, h) {
     return load(env, h);
   }
   if (op === "idea.delete") { await tables(env); await env.STATS.prepare("DELETE FROM ideas WHERE id = ?").bind(+a.id).run(); return { ideas: await readIdeas(env) }; }
+  // a brand's logo: an image link (e.g. their Instagram profile picture) the bot downloads, or the picture itself (data:…); remove: true clears it
+  if (op === "brand.logo") {
+    const name = String(a.name || "").trim(); if (!name) throw new Error("Which brand?");
+    let data = "";
+    if (!a.remove) { data = /^data:image\//.test(String(a.data || "")) ? String(a.data) : /^https:\/\//.test(String(a.url || "")) ? await h.fetchBytes(a.url) : "";
+      if (!data) throw new Error("Couldn't get that logo"); if (data.length > 1.5e6) throw new Error("That logo is too big"); }
+    const url = await store.setBrandLogo(env, name, data);
+    return { ...(await load(env, h)), logo: url };
+  }
   if (op === "brand.save") { await store.saveBrand(env, String(a.slug || ""), a.brand || {}); return load(env, h); }
   throw new Error("Unknown action: " + op);
 }

@@ -34,6 +34,7 @@ export async function ensure(env, h) {
   try { const cols = (((await db.prepare("PRAGMA table_info(brands)").all()).results) || []).map(c => c.name);
     if (!cols.includes("ads")) await db.prepare("ALTER TABLE brands ADD COLUMN ads TEXT").run();     // link to their Meta Ad Library
     if (!cols.includes("page")) await db.prepare("ALTER TABLE brands ADD COLUMN page TEXT").run();   // their page — where the tracked link sends people
+    if (!cols.includes("logo")) await db.prepare("ALTER TABLE brands ADD COLUMN logo TEXT").run();   // their logo (Instagram profile picture), stored in the database
     if (!cols.includes("go")) await db.prepare("ALTER TABLE brands ADD COLUMN go TEXT").run();       // the tracked link's fixed code: shubhkaprateek.com/go/<go>
   } catch {}
   const flags = new Set((((await db.prepare("SELECT key FROM settings WHERE key IN ('imported', 'fix:brands:1')").all()).results) || []).map(r => r.key));
@@ -82,7 +83,7 @@ export async function readBrands(env) {
   const rows = (await env.STATS.prepare("SELECT * FROM brands ORDER BY slug").all()).results || [];
   const site = env.SITE_URL || "https://shubhkaprateek.com";
   return Object.fromEntries(rows.map(b => [b.slug, { name: b.name, id: b.number, link: `${site}/brand/${b.number}`, instagram: b.instagram || "", website: b.website || "", ads: b.ads || "",
-    page: b.page || "", go: b.go || "", goLink: b.go && brandTarget(b) ? `${site}/go/${b.go}` : "", dbId: b.id }]));
+    page: b.page || "", logo: b.logo || "", go: b.go || "", goLink: b.go && brandTarget(b) ? `${site}/go/${b.go}` : "", dbId: b.id }]));
 }
 // ---- a brand's tracked link: shubhkaprateek.com/go/<code> → their page (the "Their page" link; else website; else Instagram)
 // The code is fixed the first time a page/website/Instagram is saved and never changes — renaming the brand keeps shared links working.
@@ -117,6 +118,14 @@ export async function brandId(env, name) {
   return r.meta.last_row_id;
 }
 // rename a brand / its Instagram + website (the page number never changes)
+// a brand's logo: stored like the photos (served at <bot>/img/logo-<slug>.jpg); "" removes it
+export async function setBrandLogo(env, name, data) {
+  await brandId(env, name); const sl = slugOf(name), b = await env.STATS.prepare("SELECT * FROM brands WHERE slug = ?").bind(sl).first(); if (!b) throw new Error("That brand is gone");
+  const url = data ? await putImage(env, `logo-${sl}-${Date.now().toString(36)}.jpg`, data, "image/jpeg") : "";
+  if (b.logo) try { await deleteImageUrls(env, [b.logo]); } catch {}
+  await env.STATS.prepare("UPDATE brands SET logo = ? WHERE id = ?").bind(url, b.id).run(); await invalidate(env);
+  return url;
+}
 export async function saveBrand(env, slug, { name, instagram, website, ads, page }) {
   const db = env.STATS; let b = await db.prepare("SELECT * FROM brands WHERE slug = ?").bind(slug).first();
   if (!b && name) { await brandId(env, name); b = await db.prepare("SELECT * FROM brands WHERE slug = ?").bind(slugOf(name)).first(); }
