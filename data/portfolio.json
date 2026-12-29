@@ -1,14 +1,19 @@
 {
   "_help": "Backup copy — edit the media kit in the dashboard (shubhkaprateek.com/admin → Media kit), not here. Written by make ship.",
   "updated": "December 2026",
-  "tagline": "24M+ Organic Reach | Couple Content | Gifting & Surprises",
-  "intro": "We're Shubhi & Prateek — a married couple posting a reel every day about our life, games, and gifting each other everything from Marvel merch to the weirdest gadgets on the internet.",
+  "tagline": "44M+ Organic Reach | Couple Content | Gifting & Surprises",
+  "intro": "We're Shubhi & Prateek — a Gurgaon-based couple who got married after almost 14 years of dating, and love to pamper each other.",
   "organic": "100% organic — no paid boosts, no ads, no giveaways.",
   "stats": [
     {
-      "value": "34M+",
+      "value": "44M+",
       "label": "Reach",
-      "note": "in the last 60 days"
+      "note": "in the last 90 days"
+    },
+    {
+      "value": "~₹30L",
+      "label": "Sales driven for brands",
+      "note": "through our reels and links"
     },
     {
       "value": "9M+",
@@ -39,30 +44,40 @@
       "value": "",
       "label": "Instagram followers",
       "note": ""
-    },
-    {
-      "value": "Every day",
-      "label": "New reel",
-      "note": "for months, without a break"
     }
   ],
   "brandOrder": [
+    "HIM",
+    "Perfora",
     "Play Retro",
+    "SleepyHead",
     "Blix",
-    "WonderBox",
-    "Brickadda",
-    "Tipsytap",
+    "Apex Light",
+    "Tac Tow",
     "Eazy Arts",
+    "WonderBox",
+    "Tipsytap",
+    "Samvardhan Mart",
+    "Jellico",
+    "Quackapo",
+    "Toujoo",
     "Storegenie",
-    "Samvardhan Mart"
+    "Brickadda",
+    "Digitek",
+    "Odd Giraffe",
+    "Ocean Bloom Books",
+    "Foundation Gift",
+    "Little Chitti",
+    "Legend of Toys",
+    "KartDriftz"
   ],
   "bestReels": [
     {
-      "code": "DfJSWTLSvaV",
+      "code": "DfHN_zDSN5X",
       "views": ""
     },
     {
-      "code": "DfHN_zDSN5X",
+      "code": "DfJSWTLSvaV",
       "views": ""
     },
     {
@@ -70,7 +85,7 @@
       "views": ""
     },
     {
-      "code": "Ddg3vjWSoEZ",
+      "code": "De6a84ayKwv",
       "views": ""
     },
     {
@@ -78,30 +93,19 @@
       "views": ""
     },
     {
-      "code": "De6a84ayKwv",
+      "code": "De4VkzLS1tE",
+      "views": ""
+    },
+    {
+      "code": "Ddg3vjWSoEZ",
       "views": ""
     },
     {
       "code": "DcskcLbyyHw",
       "views": ""
-    },
-    {
-      "code": "De4VkzLS1tE",
-      "views": ""
     }
   ],
-  "series": [
-    {
-      "title": "29 gifts in 29 days — Marvel birthday month",
-      "description": "A Marvel gift every day for 29 days, counting down to Prateek's 29th birthday.",
-      "codes": [
-        "DdrMH5JSjEz",
-        "DeUe3x2S-w9",
-        "De4VkzLS1tE"
-      ],
-      "views": ""
-    }
-  ],
+  "series": [],
   "why": {
     "collab": {
       "title": "Reel collaboration — on our page",
@@ -272,7 +276,38 @@
     "instagram": "shubhkaprateek",
     "note": "Tell us about your product — we reply within a day."
   },
+  "collabOrder": [
+    "DfHN_zDSN5X",
+    "DfJSWTLSvaV",
+    "De8uBTrSgB9",
+    "DftW3p_SFfL",
+    "DfY16M7Sv3W",
+    "De6a84ayKwv",
+    "DdrMH5JSjEz",
+    "DgSgah_SRjf",
+    "Dfjmf_VyOoC",
+    "DgRfIWWyRLR",
+    "Df1gfvJyBq0",
+    "DdxwWwSSS8q",
+    "DghBdaivNhX",
+    "DeCzq_uyf92",
+    "Df6twiyy9Dy",
+    "DemM1ceylf2",
+    "DeccYpmSfkN"
+  ],
   "brandCollabs": [
+    {
+      "brand": "Apex Light",
+      "code": "DgFaKMfyKZL",
+      "views": "",
+      "cover": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/cover-DgFaKMfyKZL.jpg"
+    },
+    {
+      "brand": "HIM",
+      "code": "Df1gfvJyBq0",
+      "views": "",
+      "cover": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/cover-Df1gfvJyBq0.jpg"
+    },
     {
       "brand": "Toujoo",
       "code": "DgnAnzgvfC0",
@@ -385,6 +420,14 @@
   ],
   "brands": [
     {
+      "name": "Apex Light",
+      "link": "https://www.instagram.com/apexlight.in/"
+    },
+    {
+      "name": "HIM",
+      "link": ""
+    },
+    {
       "name": "Toujoo",
       "link": "https://www.instagram.com/toujootoys/"
     },
@@ -443,16 +486,8 @@
   ],
   "current": [
     {
-      "name": "Odd Giraffe",
-      "link": ""
-    },
-    {
       "name": "Ocean Bloom Books",
       "link": "https://www.instagram.com/oceanbloombooks/"
-    },
-    {
-      "name": "Digitek",
-      "link": "https://www.instagram.com/digitekofficial/"
     },
     {
       "name": "Foundation Gift",

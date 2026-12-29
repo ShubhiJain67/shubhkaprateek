@@ -1153,5 +1153,57 @@
         "image": "https://miradakids.com/cdn/shop/files/MP1315_1_c4bfb051-4bad-4aca-83cd-b11f09c251f5.png?v=1776863534"
       }
     ]
+  },
+  {
+    "id": 85,
+    "name": "Harry Potter Women’s Socks Gift Box",
+    "brand": "Socksxpress",
+    "category": [
+      "clothing",
+      "footwear",
+      "harry-potter"
+    ],
+    "variants": [
+      {
+        "name": "Default",
+        "link": "https://link.amazon/B0hPDrKvN",
+        "image": "https://m.media-amazon.com/images/W/BW_MEDIAX_AVIF_MEASUREMENT_1306696-T4/images/I/61ulSiUSJFL._SL1100_.jpg"
+      }
+    ]
+  },
+  {
+    "id": 86,
+    "name": "Harry Potter™ Forbidden Forest™: Expecto Patronum",
+    "brand": "LEGO",
+    "category": [
+      "toys",
+      "building-sets",
+      "harry-potter"
+    ],
+    "variants": [
+      {
+        "name": "Default",
+        "link": "https://link.amazon/B0fHN8mky",
+        "image": "https://m.media-amazon.com/images/W/BW_MEDIAX_AVIF_MEASUREMENT_1306696-T4/images/I/81z8n4dW0wL._SL1500_.jpg"
+      }
+    ]
+  },
+  {
+    "id": 89,
+    "name": "Lumos Floating Taper Candles with Wand",
+    "brand": "Chronos",
+    "category": [
+      "home",
+      "lighting",
+      "electronics",
+      "harry-potter"
+    ],
+    "variants": [
+      {
+        "name": "Default",
+        "link": "https://link.amazon/B0fgAMV8Z",
+        "image": "https://m.media-amazon.com/images/W/BW_MEDIAX_AVIF_MEASUREMENT_1306696-T4/images/I/61T4ZgwceVL._SL1080_.jpg"
+      }
+    ]
   }
 ]
