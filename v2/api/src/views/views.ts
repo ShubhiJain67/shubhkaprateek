@@ -9,6 +9,7 @@ import { conceptFull, getConcept, type ConceptRow } from "../modules/concepts.ts
 import { readProducts, visibleProductIds } from "../modules/products.ts";
 import { readReels } from "../modules/reels.ts";
 import { getAgency, pocsOf } from "../modules/agencies.ts";
+import { readInvoices } from "../modules/invoices.ts";
 import { CONCEPT_LABEL, isOpen } from "../domain/concept-flow.ts";
 
 const addDays = (d: string, n: number) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
@@ -84,7 +85,7 @@ export const views = router()
     // people who can be put on this deal: the brand's POCs, then the agency's
     const can = await pocsOf(db, "brand_id = ? OR agency_id = ?", d.brand_id, d.agency_id ?? -1);
     return c.json({ deal: { ...d, pitch_stats: json(d.pitch_stats, null) }, brand: brand && shapeBrand(brand), agency, stage, deliverables, items, pocs, poc_options: can,
-      concepts: concepts.sort((a, b) => a.position - b.position), earnings, history, agreements });
+      concepts: concepts.sort((a, b) => a.position - b.position), earnings, history, agreements, invoices: await readInvoices(db, "deal_id = ?", id) });
   })
   // ── Content
   .get("/concepts", async c => {

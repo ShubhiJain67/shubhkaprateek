@@ -6,7 +6,7 @@ import { AppError, body, idParam, notFound, opt, zMoment, zText } from "../lib/h
 import { bustPublic, dropMedia, historyOf, logEvent, putMedia, type Entity } from "../lib/core.ts";
 
 // ───────────── settings
-export const SETTING_KEYS = ["mediakit", "site", "terms_template", "featured"] as const;
+export const SETTING_KEYS = ["mediakit", "site", "terms_template", "featured", "invoice_profile"] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];
 export async function getSetting<T>(db: Db, key: SettingKey, d: T): Promise<T> { const r = await db.first<{ value: string }>("SELECT value FROM settings WHERE key = ?", key); return json(r?.value, d); }
 export async function setSetting(db: Db, key: SettingKey, value: unknown) { await db.run("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", key, JSON.stringify(value)); }
@@ -16,6 +16,12 @@ const SettingSchemas: Record<SettingKey, z.ZodTypeAny> = {
   site: z.record(z.unknown()),                              // site title, handle, links, form settings
   terms_template: z.string().max(20000),
   featured: z.array(z.number().int()).max(12),             // product ids pinned on the homepage
+  invoice_profile: z.object({                               // your details printed on invoices (copied into each invoice when it's issued)
+    name: z.string().trim().max(120), address: z.string().max(500).optional(), pan: z.string().trim().max(20).optional(), gstin: z.string().trim().max(20).optional(),
+    email: z.string().trim().max(120).optional(), phone: z.string().trim().max(40).optional(), prefix: z.string().trim().max(12).regex(/^[A-Za-z0-9-]*$/, "letters, numbers, dashes").optional(),
+    bank: z.object({ account_name: z.string().max(120).optional(), account_number: z.string().max(40).optional(), ifsc: z.string().max(20).optional(), bank_name: z.string().max(120).optional(), branch: z.string().max(120).optional() }).optional(),
+    upi: z.string().trim().max(80).optional(), footer: z.string().max(1000).optional(),
+  }),
 };
 export const settings = router()
   .get("/", async c => { const rows = await c.var.db.all<{ key: string; value: string }>("SELECT key, value FROM settings"); return c.json(Object.fromEntries(rows.map(r => [r.key, json(r.value, null)]))); })

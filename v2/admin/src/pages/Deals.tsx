@@ -5,6 +5,7 @@ import { Act, Card, ConceptPill, Empty, Ext, History, KV, Loading, MOVE_BTN, Owe
 import { DealRow } from "./Today";
 import type { Agency, Concept, Contact, DealItem, DealListItem, DealView, Deliverable, Kind, Package, Poc } from "../types";
 import { PocLinks } from "./Pocs";
+import { InvoiceRow, type Invoice } from "./Invoices";
 
 const TABS: [string, string, (d: DealListItem) => boolean][] = [
   ["active", "Active", d => d.status === "confirmed" && !["delivered", "payment_due"].includes(d.stage.stage)],
@@ -35,7 +36,7 @@ function toBody(f: Form) {
   if (!b.agency_id) { b.agency_id = null; b.paid_by = "brand"; b.agency_cut = null; }
   for (const k of DAY_MOMENTS) if (b[k]) b[k] = new Date(b[k] + "T12:00:00+05:30").toISOString();
   b.items = f.items.filter(i => i.name || i.url || i.worth).map(i => clean(i as any, ["worth"]));
-  b.contacts = f.contacts.filter(c => c.name || c.phone || c.email || c.role).map(c => clean(c as any));
+  b.contacts = f.contacts.filter(c => c.name || c.phone || c.email || c.role || c.instagram).map(c => clean(c as any));
   b.deliverables = f.deliverables.map(d => ({ kind: d.kind, qty: Number(d.qty) || 1, label: d.label || null, done: !!d.done }));
   return b;
 }
@@ -90,13 +91,13 @@ function DealForm({ initial, onSave, onCancel, saveLabel }: { initial: Form; onS
 
     <div><h3>POCs on this deal <span className="muted small">(from the brand{d.agency_id ? " and the agency" : ""})</span></h3>
       {options.length ? <div className="list">{options.map(p => <label key={p.id} className="check item" style={{ justifyContent: "flex-start", gap: 8 }}>
-        <input type="checkbox" checked={d.poc_ids.includes(p.id)} onChange={() => togglePoc(p.id)} /> <b>{p.name}</b> <span className="muted small">{p.agency_id ? "🏢 agency" : "🏷️ brand"}{p.role ? ` · ${p.role}` : ""}{p.phone ? ` · ${p.phone}` : ""}</span></label>)}</div>
+        <input type="checkbox" checked={d.poc_ids.includes(p.id)} onChange={() => togglePoc(p.id)} /> <b>{p.name}</b> <span className="muted small">{p.agency_id ? "🏢 agency" : "🏷️ brand"}{p.role ? ` · ${p.role}` : ""}{p.instagram ? ` · ${p.instagram}` : ""}{p.phone ? ` · ${p.phone}` : ""}</span></label>)}</div>
         : <p className="muted small">{brandId ? "No one saved for this brand yet — add them below (they're saved to the brand)." : "New brand — add its people below (they're saved to the brand)."}</p>}
-      <div className="list">{d.contacts.map((x, i) => <div key={i} className="rowedit">
+      <div className="list">{d.contacts.map((x, i) => <div key={i} className="rowedit poc">
       <input placeholder="Name" value={x.name || ""} onChange={e => list("contacts", i, { name: e.target.value })} /><input placeholder="Role" value={x.role || ""} onChange={e => list("contacts", i, { role: e.target.value })} />
-      <input placeholder="Phone" value={x.phone || ""} onChange={e => list("contacts", i, { phone: e.target.value })} /><input placeholder="Email" value={x.email || ""} onChange={e => list("contacts", i, { email: e.target.value })} />
+      <input placeholder="Phone" value={x.phone || ""} onChange={e => list("contacts", i, { phone: e.target.value })} /><input placeholder="Email" value={x.email || ""} onChange={e => list("contacts", i, { email: e.target.value })} /><input placeholder="Instagram (@…)" value={x.instagram || ""} onChange={e => list("contacts", i, { instagram: e.target.value })} />
       <button type="button" className="x" onClick={() => patch({ contacts: d.contacts.filter((_, j) => j !== i) })}>✕</button></div>)}</div>
-      <button type="button" onClick={() => patch({ contacts: [...d.contacts, { name: "", role: "", phone: "", email: "" }] })}>+ New brand POC</button>
+      <button type="button" onClick={() => patch({ contacts: [...d.contacts, { name: "", role: "", phone: "", email: "", instagram: "" }] })}>+ New brand POC</button>
       {d.agency_id ? <span className="muted small"> · agency people are added on the <Link to={`/agencies/${d.agency_id}`}>agency's page</Link></span> : null}</div>
 
     <div className="grid2"><label className="f">Brand's script<textarea {...f("brief_script")} rows={5} /></label><label className="f">Brand's must-haves<small>one per line</small><textarea {...f("brief_rules")} rows={5} placeholder={"Show the logo in the first 3 seconds\nTag @brand"} /></label></div>
@@ -150,6 +151,7 @@ export function DealPage() {
               ["Their message", d.message], ["Our notes", d.notes]]} />}
         </Card>
         <DealMoney v={v} />
+        <DealInvoices v={v} />
         <DealTerms v={v} />
       </div>
       <div className="stack"><History entity={`deal:${d.id}`} lines={v.history} note="Includes everything that happened on its content." /></div>
@@ -201,6 +203,14 @@ function ReceiveForm({ id, due }: { id: number; due: number }) {
     <input placeholder="UPI / bank ref" value={ref} onChange={e => setRef(e.target.value)} style={{ width: 130 }} />
     <Act className="ok" disabled={!n || n > due} run={() => api("POST", `/earnings/${id}/receive`, { amount: n, ref: ref || null, at: new Date(day + "T12:00:00+05:30").toISOString() })}
       done={n < due ? `💸 Part payment saved — ${rupees(due - n)} still due` : "💸 Payment received"}>{n && n < due ? "Received part" : "Received"}</Act></span>;
+}
+
+function DealInvoices({ v }: { v: DealView }) {
+  const nav = useNavigate(), list = (v as any).invoices as Invoice[];
+  return <Card title={`Invoices${list.length ? ` · ${list.length}` : ""}`} right={<Act run={async () => { const i = await api("POST", `/invoices/from-deal/${v.deal.id}`); nav(`/invoices/${i.id}`); }}>🧾 Make invoice</Act>}>
+    {list.length ? <div className="list">{list.map(i => <InvoiceRow key={i.id} i={i} />)}</div>
+      : <p className="muted small">Fills in {v.deal.paid_by === "agency" && v.agency ? v.agency.name : v.brand.name}, the fee and what you delivered — you check it, then issue it.</p>}
+  </Card>;
 }
 
 function DealTerms({ v }: { v: DealView }) {

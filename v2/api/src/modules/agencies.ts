@@ -6,13 +6,14 @@ import { AppError, body, idParam, notFound, opt, zText } from "../lib/http.ts";
 import { logEvent } from "../lib/core.ts";
 
 export interface AgencyRow { id: number; name: string; website: string | null; instagram: string | null; notes: string | null; created_at: string; updated_at: string }
-export interface PocRow { id: number; brand_id: number | null; agency_id: number | null; name: string; role: string | null; phone: string | null; email: string | null; notes: string | null; created_at: string; updated_at: string }
+export interface PocRow { id: number; brand_id: number | null; agency_id: number | null; name: string; role: string | null; phone: string | null; email: string | null; instagram: string | null; notes: string | null; created_at: string; updated_at: string }
 
 export async function getAgency(db: Db, id: number) { const a = await db.first<AgencyRow>("SELECT * FROM agencies WHERE id = ?", id); if (!a) throw notFound("Agency"); return a; }
 export const pocsOf = (db: Db, where: string, ...args: unknown[]) => db.all<PocRow>(`SELECT * FROM pocs WHERE ${where} ORDER BY name COLLATE NOCASE`, ...args);
 
 const AgencyIn = z.object({ name: zText(80).min(1), website: opt(zText(500)), instagram: opt(zText(200)), notes: opt(zText(4000)) });
-const PocIn = z.object({ name: zText(80).min(1), role: opt(zText(80)), phone: opt(zText(40)), email: opt(zText(120)), notes: opt(zText(2000)) });
+const igHandle = z.string().trim().max(200).transform(v => { const h = v.replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/^@/, "").split(/[/?#]/)[0]; return h ? "@" + h : null; }).nullable().optional();
+const PocIn = z.object({ name: zText(80).min(1), role: opt(zText(80)), phone: opt(zText(40)), email: opt(zText(120)), instagram: igHandle, notes: opt(zText(2000)) });
 
 export const agencies = router()
   .get("/", async c => c.json(await c.var.db.all(`SELECT a.*, (SELECT COUNT(*) FROM deals d WHERE d.agency_id = a.id) AS deals,

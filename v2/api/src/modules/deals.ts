@@ -73,7 +73,7 @@ async function syncFee(db: Db, d: DealRow) {
 
 const Deliverable = z.object({ kind: z.enum(["reel", "post", "story", "other"]), qty: z.number().int().min(1).max(30).default(1), label: opt(zText(120)), done: z.boolean().optional() });
 const Item = z.object({ product_id: opt(z.number().int()), name: opt(zText(200)), url: opt(zText(1000)), worth: opt(zMoney), affiliate_url: opt(zText(1000)) });
-const Contact = z.object({ name: opt(zText(80)), role: opt(zText(80)), phone: opt(zText(40)), email: opt(zText(120)) });   // a new brand POC (media kit form)
+const Contact = z.object({ name: opt(zText(80)), role: opt(zText(80)), phone: opt(zText(40)), email: opt(zText(120)), instagram: opt(zText(200)) });   // a new brand POC (media kit form)
 const DealFields = z.object({
   brand: zText(80).min(1), type: z.enum(DEAL_TYPES).optional(), source: opt(zText(40)), package: opt(zText(120)), fee: opt(zMoney), affiliate_pct: opt(z.number().min(0).max(100)),
   requires_approval: z.boolean().optional(), needs_product: z.boolean().optional(), return_product: z.boolean().optional(),
@@ -98,9 +98,10 @@ async function saveLists(db: Db, id: number, v: Partial<z.infer<typeof DealField
     await db.batch([db.stmt("DELETE FROM deal_pocs WHERE deal_id = ?", id), ...ok.map(p => db.stmt("INSERT INTO deal_pocs (deal_id, poc_id) VALUES (?, ?)", id, p.id))]);
   }
   for (const x of v.contacts ?? []) {
-    const name = x.name || x.phone || x.email; if (!name) continue;
+    const name = x.name || x.instagram || x.phone || x.email; if (!name) continue;
     const pid = (await db.first<{ id: number }>("SELECT id FROM pocs WHERE brand_id = ? AND lower(name) = lower(?) AND COALESCE(phone, '') = COALESCE(?, '')", d.brand_id, name, x.phone ?? null))?.id
-      ?? await db.insert("pocs", { brand_id: d.brand_id, name, role: x.role ?? null, phone: x.phone ?? null, email: x.email ?? null, created_at: now(), updated_at: now() });
+      ?? await db.insert("pocs", { brand_id: d.brand_id, name, role: x.role ?? null, phone: x.phone ?? null, email: x.email ?? null,
+        instagram: x.instagram ? "@" + x.instagram.replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/^@/, "").split(/[/?#]/)[0] : null, created_at: now(), updated_at: now() });
     await db.run("INSERT OR IGNORE INTO deal_pocs (deal_id, poc_id) VALUES (?, ?)", id, pid);
   }
   if (v.items) {   // items keep their ids where possible (their product-worth earnings point at them)

@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Invoice · ShubhKaPrateek</title>
+<!-- Private invoice page: shubhkaprateek.com/invoice?t=<token>. Made in the dashboard (Invoices → Issue). Data: GET /public/invoice/<token>.
+     "Download PDF" = the browser's print dialog → Save as PDF; the print layout is a clean A4 page. -->
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fbf6f1;--ink:#2b1f1a;--muted:#7a6a62;--line:#eadfd6;--pink:#d9534f;--green:#1f7a4c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
+.tools{max-width:840px;margin:20px auto 0;padding:0 16px;display:flex;justify-content:flex-end;gap:8px}
+.tools button{font:600 14px Inter,sans-serif;border:1px solid var(--line);background:#fff;border-radius:999px;padding:9px 18px;cursor:pointer}
+.tools button.main{background:var(--pink);border-color:var(--pink);color:#fff}
+.page{position:relative;max-width:840px;margin:14px auto 40px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:44px 48px;box-shadow:0 10px 30px rgba(43,31,26,.07);overflow:hidden}
+.head{display:flex;justify-content:space-between;gap:24px;align-items:flex-start;flex-wrap:wrap}
+.brand{font:700 26px Fraunces,Georgia,serif}.brand span{color:var(--pink)}
+.from{color:var(--muted);font-size:13px;white-space:pre-line;margin-top:6px}
+.title{text-align:right}.title h1{font:700 30px Fraunces,Georgia,serif;margin:0;letter-spacing:.02em}
+.meta{margin-top:8px;font-size:13px}.meta div{display:flex;justify-content:flex-end;gap:10px}.meta span{color:var(--muted)}
+.parties{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin:34px 0 26px}
+.box small{display:block;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.box b{font-size:15px}.box p{margin:2px 0;white-space:pre-line}
+table{width:100%;border-collapse:collapse}
+th{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);text-align:left;padding:10px 8px;border-bottom:2px solid var(--ink)}
+td{padding:12px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.r{text-align:right;white-space:nowrap}
+.sum{margin-left:auto;width:min(100%,320px);margin-top:14px}
+.sum div{display:flex;justify-content:space-between;padding:6px 8px}
+.sum .tot{border-top:2px solid var(--ink);margin-top:4px;padding-top:10px;font-weight:700;font-size:17px}
+.words{color:var(--muted);font-size:13px;margin-top:6px;text-align:right}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:34px}
+.notes{white-space:pre-line;overflow-wrap:anywhere;font-size:13px}
+.foot{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:12px;white-space:pre-line}
+.stamp{position:absolute;top:150px;right:40px;transform:rotate(-12deg);border:3px solid currentColor;border-radius:10px;padding:4px 14px;font:800 24px Inter,sans-serif;letter-spacing:.12em;opacity:.8}
+.stamp.paid{color:var(--green)}.stamp.cancelled{color:#9b2c2c}.stamp.part_paid{color:#b7791f}.stamp.overdue{color:var(--pink)}
+.msg{max-width:520px;margin:80px auto;text-align:center;color:var(--muted)}
+@media(max-width:640px){.page{padding:26px 20px;border-radius:0;margin:10px 0}.parties,.cols{grid-template-columns:1fr}.title{text-align:left}.meta div{justify-content:flex-start}.stamp{top:110px;right:16px;font-size:18px}}
+@media print{@page{size:A4;margin:14mm}body{background:#fff}.tools{display:none}.page{border:0;box-shadow:none;margin:0;padding:0;max-width:none;border-radius:0}}
+</style>
+</head>
+<body>
+<div id="app"><p class="msg">Loading the invoice…</p></div>
+<script src="/assets/js/config.js?v=1"></script>
+<script>
+(async () => {
+  const app = document.getElementById("app"), token = new URLSearchParams(location.search).get("t") || "";
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const inr = n => "₹" + Number(n || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+  const day = d => d ? new Date(d + "T12:00:00+05:30").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "";
+  // ₹ in words, Indian style (lakh, crore)
+  const ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(" "), TENS = "  twenty thirty forty fifty sixty seventy eighty ninety".split(" ");
+  const two = n => n < 20 ? ONES[n] : TENS[Math.floor(n / 10)] + (n % 10 ? "-" + ONES[n % 10] : "");
+  const three = n => (n >= 100 ? ONES[Math.floor(n / 100)] + " hundred" + (n % 100 ? " and " : "") : "") + (n % 100 || n < 100 ? two(n % 100) : "");
+  const words = n => { n = Math.round(n); if (!n) return "Zero"; const parts = []; for (const [v, w] of [[1e7, "crore"], [1e5, "lakh"], [1e3, "thousand"]]) if (n >= v) { parts.push(words(Math.floor(n / v)).toLowerCase() + " " + w); n %= v; } if (n) parts.push(three(n)); const s = parts.join(" "); return s[0].toUpperCase() + s.slice(1); };
+  if (!token) { app.innerHTML = `<p class="msg">This invoice link is incomplete.</p>`; return; }
+  let v;
+  try { const r = await fetch(SKP_API + "/public/invoice/" + encodeURIComponent(token), { cache: "no-store" }); if (!r.ok) throw Error(r.status); v = await r.json(); }
+  catch (e) { app.innerHTML = `<p class="msg">${String(e.message) === "404" ? "This invoice link is invalid." : "Couldn't load the invoice — please try again in a moment."}</p>`; return; }
+  const me = v.issuer || {}, bank = me.bank || {}, to = v.bill_to || {};
+  document.title = `Invoice ${v.number} · ${me.name || "ShubhKaPrateek"}`;
+  const stamp = { paid: "PAID", part_paid: "PART PAID", cancelled: "CANCELLED", overdue: "DUE" }[v.status];
+  const payRows = [["Account name", bank.account_name], ["Account number", bank.account_number], ["IFSC", bank.ifsc], ["Bank", [bank.bank_name, bank.branch].filter(Boolean).join(", ")], ["UPI", me.upi]].filter(r => r[1]);
+  app.innerHTML = `
+  <div class="tools"><button onclick="navigator.clipboard&&navigator.clipboard.writeText(location.href).then(()=>this.textContent='Link copied ✓')">Copy link</button><button class="main" onclick="print()">Download PDF</button></div>
+  <div class="page">
+    ${stamp ? `<div class="stamp ${v.status}">${stamp}</div>` : ""}
+    <div class="head">
+      <div><div class="brand">ShubhKa<span>Prateek</span></div>
+        <div class="from"><b style="color:var(--ink)">${esc(me.name)}</b>${me.address ? "\n" + esc(me.address) : ""}${me.email ? "\n" + esc(me.email) : ""}${me.phone ? "\n" + esc(me.phone) : ""}${me.pan ? "\nPAN: " + esc(me.pan) : ""}${me.gstin ? "\nGSTIN: " + esc(me.gstin) : ""}</div></div>
+      <div class="title"><h1>INVOICE</h1><div class="meta">
+        <div><span>Invoice no.</span><b>${esc(v.number)}</b></div><div><span>Date</span><b>${day(v.issue_date)}</b></div>${v.due_date ? `<div><span>Due by</span><b>${day(v.due_date)}</b></div>` : ""}</div></div>
+    </div>
+    <div class="parties">
+      <div class="box"><small>Billed to</small><b>${esc(to.name)}</b>${to.attn ? `<p>Attn: ${esc(to.attn)}</p>` : ""}${to.address ? `<p>${esc(to.address)}</p>` : ""}${to.gstin ? `<p>GSTIN: ${esc(to.gstin)}</p>` : ""}${to.email ? `<p>${esc(to.email)}</p>` : ""}</div>
+      <div class="box"><small>Amount due</small><b style="font-size:26px;font-family:Fraunces,Georgia,serif">${inr(Math.max(0, v.payable - (v.cancelled ? 0 : v.received)))}</b>${v.received && !v.cancelled ? `<p style="color:var(--green)">${inr(v.received)} received — thank you!</p>` : ""}</div>
+    </div>
+    <table><thead><tr><th style="width:52%">Description</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr></thead>
+      <tbody>${v.lines.map(l => `<tr><td>${esc(l.description)}</td><td class="r">${l.qty}</td><td class="r">${inr(l.rate)}</td><td class="r">${inr(l.amount)}</td></tr>`).join("")}</tbody></table>
+    <div class="sum">
+      <div><span>Subtotal</span><b>${inr(v.subtotal)}</b></div>
+      ${v.tds ? `<div><span>Less TDS @ ${v.tds_pct}%</span><b>− ${inr(v.tds)}</b></div>` : ""}
+      <div class="tot"><span>Total payable</span><span>${inr(v.payable)}</span></div>
+    </div>
+    <div class="words">${words(v.payable)} rupees only</div>
+    <div class="cols">
+      ${payRows.length ? `<div class="box"><small>Payment details</small>${payRows.map(([k, x]) => `<p><span style="color:var(--muted)">${k}:</span> ${esc(x)}</p>`).join("")}</div>` : "<div></div>"}
+      ${v.notes ? `<div class="box"><small>Notes</small><div class="notes">${esc(v.notes)}</div></div>` : ""}
+    </div>
+    <div class="foot">${me.gstin ? "" : "Not registered under GST — no GST charged.\n"}${esc(me.footer || "")}</div>
+  </div>`;
+})();
+</script>
+</body>
+</html>

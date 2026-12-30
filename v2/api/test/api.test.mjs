@@ -133,7 +133,8 @@ test("posting onto an existing reel keeps its products + title", async () => {
 test("agencies + POCs: a deal has ≤1 agency, any POCs from its brand or agency; agency pays → earnings show the agency", async () => {
   const ag = ok(await t.api("POST", "/agencies", { name: "Buzz Media", website: "https://buzz.example" }), 201);
   assert.equal((await t.api("POST", "/agencies", { name: "buzz media" })).status, 409, "names are unique, any case");
-  const aPoc = ok(await t.api("POST", "/pocs", { agency_id: ag.id, name: "Kabir", role: "Account manager", phone: "+91 98" }), 201);
+  const aPoc = ok(await t.api("POST", "/pocs", { agency_id: ag.id, name: "Kabir", role: "Account manager", phone: "+91 98", instagram: "https://www.instagram.com/kabir.buzz/?hl=en" }), 201);
+  assert.equal(aPoc.instagram, "@kabir.buzz");
   assert.equal((await t.api("POST", "/pocs", { name: "Nobody" })).status, 400, "needs a brand or an agency");
   const d = ok(await t.api("POST", "/deals", { brand: "Agency Brand Co", fee: 8000, agency_id: ag.id, paid_by: "agency", agency_cut: 2000,
     contacts: [{ name: "Meera", role: "Brand manager", phone: "+91 97" }], deliverables: [{ kind: "reel", qty: 1 }] }), 201);
@@ -163,6 +164,31 @@ test("posting with no date takes the date from the link; correcting a reel's tim
   ok(await t.api("PATCH", `/reels/${v.concept.reel.id}`, { posted_at: "2026-12-01T10:00:00.000Z" }));
   v = ok(await t.api("GET", `/views/concepts/${c.id}`)); assert.equal(v.concept.post_on, "2026-12-01");
   assert.equal(v.history.find(h => /Posted/.test(h.text)).at, "2026-12-01T10:00:00.000Z");
+});
+
+test("invoices: draft from a deal → issue gives the next number in the financial year → frozen; paid follows the fee", async () => {
+  assert.equal((await t.api("PUT", "/settings/invoice_profile", { name: "Shubhi Jain", prefix: "SKP", pan: "TESTPAN" })).status, 200);
+  const d = ok(await t.api("POST", "/deals", { brand: "Invoice Co", fee: 10000, payment_due: "2099-01-31", deliverables: [{ kind: "reel", qty: 2 }, { kind: "story", qty: 1 }] }), 201);
+  ok(await t.api("POST", `/deals/${d.id}/move`, { to: "confirmed" }));
+  const inv = ok(await t.api("POST", `/invoices/from-deal/${d.id}`), 201);
+  assert.equal(inv.status, "draft"); assert.equal(inv.bill_to_name, "Invoice Co"); assert.equal(inv.subtotal, 10000); assert.match(inv.lines[0].description, /2 reels \+ 1 story/);
+  assert.equal(inv.number, null, "drafts have no number");
+  ok(await t.api("PATCH", `/invoices/${inv.id}`, { issue_date: "2026-12-30", tds_pct: 10, lines: [{ description: "Collab", qty: 1, rate: 10000 }] }));
+  const a = ok(await t.api("POST", `/invoices/${inv.id}/issue`));
+  assert.equal(a.number, "SKP/26-27/001"); assert.equal(a.payable, 9000); assert.equal(a.state, "issued"); assert.equal(a.issuer.name, "Shubhi Jain");
+  assert.equal((await t.api("PATCH", `/invoices/${inv.id}`, { notes: "x" })).status, 409, "issued = frozen");
+  const b = ok(await t.api("POST", `/invoices/${inv.id}/copy`), 201); ok(await t.api("PATCH", `/invoices/${b.id}`, { issue_date: "2027-03-31" }));
+  assert.equal(ok(await t.api("POST", `/invoices/${b.id}/issue`)).number, "SKP/26-27/002");
+  const c3 = ok(await t.api("POST", `/invoices/${inv.id}/copy`), 201); ok(await t.api("PATCH", `/invoices/${c3.id}`, { issue_date: "2027-04-01" }));
+  assert.equal(ok(await t.api("POST", `/invoices/${c3.id}/issue`)).number, "SKP/27-28/001", "new financial year starts at 001");
+  ok(await t.api("POST", `/invoices/${b.id}/cancel`, { reason: "test" })); ok(await t.api("POST", `/invoices/${c3.id}/cancel`, {}));
+  // the brand pays 9,000 (TDS kept back) → paid
+  const fee = ok(await t.api("GET", `/views/deals/${d.id}`)).earnings.find(e => e.source === "fee");
+  ok(await t.api("POST", `/earnings/${fee.id}/receive`, { at: new Date().toISOString(), amount: 9000, ref: "UTR1" }));
+  const pub = ok(await t.call("GET", `/public/invoice/${a.token}`));
+  assert.equal(pub.status, "paid"); assert.equal(pub.payable, 9000); assert.equal(pub.issuer.pan, "TESTPAN"); assert.equal(pub.bill_to.name, "Invoice Co");
+  assert.equal((await t.call("GET", `/public/invoice/nope`)).status, 404);
+  assert.equal(ok(await t.api("GET", `/views/deals/${d.id}`)).invoices.length, 3);
 });
 
 test("can't post without a link, and a deal can't close with a posted piece missing its link", async () => {

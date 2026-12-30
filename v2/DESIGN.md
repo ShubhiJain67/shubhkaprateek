@@ -27,6 +27,7 @@ The current system grew card by card. State lives in several places at once (a d
 | **Deal** | One agreement with a brand: paid / barter / UGC / PR | Brand, ≤1 Agency, POCs (its brand's or agency's), Deliverables, Items, Concepts, Earnings, Agreement |
 | **Concept** | One piece of content from idea to posted: reel, post or story | Deal (optional), Products, Trial reels |
 | **Reel** | Something live on Instagram (kind: reel / post / story) | Concept, Products |
+| **Invoice** | A bill to a brand / agency: draft → issued (numbered, frozen) → cancelled; paid is derived | Deal (optional), Lines |
 | **Earning** | One line of money: fee, product worth, affiliate, Amazon | Deal / Brand (optional) |
 | **Event** | One line of history on any entity, with optional files | entity_type + entity_id |
 | Media | A stored image or PDF (logos, covers, note files) | — |
@@ -83,6 +84,14 @@ A product is visible on the website when:
 A deal can come through one agency. Per deal: `paid_by` (brand / agency) says who pays us — when the agency pays, the fee's earnings lines carry `agency_id`.
 `agency_cut` is the ₹ the agency keeps, stored only when they tell us (empty = not told); the fee stays what we get. Taking the agency off a deal sets it back to paid by brand
 and removes the agency's people from it. A deal's POCs must belong to its brand or its agency. (The old per-deal contacts became brand POCs in migration 0003.)
+
+## Invoices
+
+Drafts are edited freely. **Issue** gives the next number in the Indian financial year (`<prefix>/26-27/001`, restarting each April), copies your
+business details (Settings → invoice_profile) into the invoice and makes its private link `shubhkaprateek.com/invoice?t=…` (Download PDF = print).
+Issued invoices never change: cancel (the number stays used) and copy as a new draft. Paid / part paid / overdue come from the deal's received fee
+lines, shared across the deal's issued invoices oldest first. TDS % (optional) lowers the payable amount. "Make invoice" on a deal bills whoever pays
+(agency or brand), its POC, one fee line with the deliverables, the posted links in the notes, and their address from the last invoice to them.
 
 ## Earnings
 

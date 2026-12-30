@@ -10,6 +10,7 @@ import { Deals, DealPage, NewDeal } from "./pages/Deals";
 import { Content, ConceptPage } from "./pages/Content";
 import { Brands, BrandPage } from "./pages/Brands";
 import { Agencies, AgencyPage } from "./pages/Agencies";
+import { Invoices, InvoicePage } from "./pages/Invoices";
 import { Products } from "./pages/Products";
 import { Categories } from "./pages/Categories";
 import { Reels } from "./pages/Reels";
@@ -27,7 +28,7 @@ function Login({ onIn }: { onIn: () => void }) {
   </form>;
 }
 
-const NAV: [string, string, string][] = [["", "🏠 Today", ""], ["calendar", "📅 Calendar", ""], ["deals", "🤝 Deals", "Work"], ["content", "🎬 Content", ""], ["earnings", "💰 Earnings", ""],
+const NAV: [string, string, string][] = [["", "🏠 Today", ""], ["calendar", "📅 Calendar", ""], ["deals", "🤝 Deals", "Work"], ["content", "🎬 Content", ""], ["earnings", "💰 Earnings", ""], ["invoices", "🧾 Invoices", ""],
   ["agencies", "🏢 Agencies", ""], ["brands", "🏷️ Brands", "Catalogue"], ["products", "🛍 Products", ""], ["categories", "🗂 Categories", ""], ["reels", "🎞 Reels", ""], ["mediakit", "📄 Media kit", "Pages"], ["settings", "⚙️ Settings", ""]];
 
 function Shell() {
@@ -50,6 +51,7 @@ function Shell() {
         <Route path="/calendar" element={<Calendar />} />
         <Route path="/deals" element={<Deals />} /><Route path="/deals/new" element={<NewDeal />} /><Route path="/deals/:id" element={<DealPage />} />
         <Route path="/content" element={<Content />} /><Route path="/content/:id" element={<ConceptPage />} />
+        <Route path="/invoices" element={<Invoices />} /><Route path="/invoices/:id" element={<InvoicePage />} />
         <Route path="/agencies" element={<Agencies />} /><Route path="/agencies/:id" element={<AgencyPage />} />
         <Route path="/brands" element={<Brands />} /><Route path="/brands/:id" element={<BrandPage />} />
         <Route path="/products" element={<Products />} /><Route path="/products/:id" element={<Products />} />

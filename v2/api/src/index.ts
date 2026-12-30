@@ -9,6 +9,7 @@ import { AppError } from "./lib/http.ts";
 import { serveMedia } from "./lib/core.ts";
 import { brands } from "./modules/brands.ts";
 import { agencies, pocs } from "./modules/agencies.ts";
+import { invoices, invoicePublic } from "./modules/invoices.ts";
 import { categories } from "./modules/categories.ts";
 import { products } from "./modules/products.ts";
 import { reels } from "./modules/reels.ts";
@@ -44,7 +45,7 @@ api.use("*", async (c, next) => {
   await next();
 });
 api.get("/ping", c => c.json({ ok: true }));
-api.route("/brands", brands).route("/agencies", agencies).route("/pocs", pocs).route("/categories", categories).route("/products", products).route("/reels", reels)
+api.route("/brands", brands).route("/agencies", agencies).route("/pocs", pocs).route("/invoices", invoices).route("/categories", categories).route("/products", products).route("/reels", reels)
   .route("/deals", deals).route("/concepts", concepts).route("/earnings", earnings).route("/agreements", agreements)
   .route("/events", events).route("/media", media).route("/packages", packages).route("/settings", settings).route("/views", views);
 api.post("/migrate-legacy", async c => c.json(await migrateLegacy(c.env, { dryRun: c.req.query("dry") === "1" })));
@@ -53,6 +54,7 @@ app.route("/api/v1", api);
 // ── public
 app.route("/public", publicApi);
 app.route("/public/terms", termsPublic);
+app.route("/public/invoice", invoicePublic);
 app.route("/go", goLink);
 app.get("/media/:key", c => serveMedia(c.var.db, c.req.param("key")));
 app.get("/", c => c.text("ShubhKaPrateek API v2 is running."));
