@@ -1,7 +1,7 @@
 // Reels: anything live on Instagram (kind reel / post / story). Usually made by posting a concept; can be added from a link.
 import { z } from "zod";
 import { router } from "../app.ts";
-import { Db, json, now } from "../lib/db.ts";
+import { Db, json, now, today } from "../lib/db.ts";
 import { AppError, body, idParam, notFound, opt, zMoment, zText } from "../lib/http.ts";
 import { bustPublic, saveImageFromUrl } from "../lib/core.ts";
 import { igCode, type ContentKind } from "../domain/concept-flow.ts";
@@ -66,6 +66,13 @@ export const reels = router()
     const stats = ["views", "likes", "comments", "shares", "saves"].some(k => k in v);
     await db.update("reels", id, { ...v, ...(stats ? { stats_at: now() } : {}), updated_at: now() });
     if (product_ids) await setReelProducts(db, id, product_ids);
+    if (v.posted_at) {   // a corrected posting time: its concept's post date and its "Posted" history line follow
+      const r = await db.first<{ concept_id: number | null; url: string }>("SELECT concept_id, url FROM reels WHERE id = ?", id);
+      if (r?.concept_id) {
+        await db.run("UPDATE concepts SET post_on = ?, updated_at = ? WHERE id = ? AND status = 'posted'", today(new Date(v.posted_at)), now(), r.concept_id);
+        await db.run("UPDATE events SET at = ? WHERE entity_type = 'concept' AND entity_id = ? AND kind = 'status' AND text LIKE ?", v.posted_at, r.concept_id, "%🚀 Posted%");
+      }
+    }
     await bustPublic(c.env); return c.json((await readReels(db, "r.id = ?", id))[0]);
   })
   .post("/:id/refresh", async c => {   // re-read cover + title from Instagram

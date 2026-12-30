@@ -6,6 +6,7 @@ import { AppError, body, idParam, notFound, opt, zDay, zMoment, zText } from "..
 import { bustPublic, logEvent, type Ref } from "../lib/core.ts";
 import { CONCEPT_LABEL, CONCEPT_STATUSES, checkMove, nextMoves, stepsFor, type ConceptStatus, type ContentKind, type FlowContext } from "../domain/concept-flow.ts";
 import { upsertReel } from "./reels.ts";
+import { postedAtFromUrl } from "../lib/scrape.ts";
 
 export interface ConceptRow {
   id: number; deal_id: number | null; account: string; kind: ContentKind; title: string; idea: string | null; tag: string | null; inspiration_url: string | null;
@@ -73,7 +74,7 @@ export const concepts = router()
     const cpt = await getConcept(db, id), flow = await flowOf(db, cpt);
     const err = checkMove(cpt.status, v.to, flow, v.url); if (err) throw new AppError(err, 409);
     if (v.to === "posted") {
-      const at = v.at ?? now(), pids = (await db.all<{ product_id: number }>("SELECT product_id FROM concept_products WHERE concept_id = ?", id)).map(p => p.product_id);
+      const at = v.at ?? postedAtFromUrl(v.url) ?? now(), pids = (await db.all<{ product_id: number }>("SELECT product_id FROM concept_products WHERE concept_id = ?", id)).map(p => p.product_id);
       const clash = await db.first<{ concept_id: number | null }>("SELECT concept_id FROM reels WHERE url = ? OR (ig_code IS NOT NULL AND ig_code = (SELECT ig_code FROM reels WHERE url = ?))", v.url, v.url);
       if (clash?.concept_id && clash.concept_id !== id) throw new AppError("That link is already on another concept", 409);
       await upsertReel(db, { kind: cpt.kind, url: v.url!, concept_id: id, product_ids: pids, posted_at: at, title: cpt.deal_id ? null : cpt.title });

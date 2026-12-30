@@ -106,6 +106,15 @@ export async function postDetails(code: string): Promise<{ cover: string; title:
   return { cover: "", title: "" };
 }
 /** when an Instagram code was posted (the code encodes it) */
+const fromMediaId = (id: bigint) => { const ms = Number(id >> 23n) + 1314220021721; return ms > 1.3e12 && ms < Date.now() + 864e5 ? new Date(ms).toISOString() : null; };
+/** when an Instagram link was posted, from the link itself: reel / post code, or a story's media id (story_media_id=… or /stories/<user>/<id>) */
+export function postedAtFromUrl(url?: string | null): string | null {
+  const u = String(url || ""), code = (u.match(/instagram\.com\/(?:[\w.]+\/)?(?:reel|reels|p|tv)\/([A-Za-z0-9_-]{5,})/i) || [])[1];
+  if (code) return postedAtFromCode(code);
+  const id = (u.match(/[?&]story_media_id=(\d{15,})/) || u.match(/\/stories\/[\w.]+\/(\d{15,})/) || [])[1];
+  try { return id ? fromMediaId(BigInt(id)) : null; } catch { return null; }
+}
+
 export function postedAtFromCode(code: string): string | null {
   try {
     const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";

@@ -155,6 +155,16 @@ test("agencies + POCs: a deal has ≤1 agency, any POCs from its brand or agency
   assert.equal(v.deal.paid_by, "brand"); assert.deepEqual(v.pocs.map(p => p.name), ["Meera"]); assert.equal(v.earnings.find(e => e.source === "fee").agency_id, null);
 });
 
+test("posting with no date takes the date from the link; correcting a reel's time moves its post date + history line", async () => {
+  const c = ok(await t.api("POST", "/concepts", { title: "Dated reel", kind: "reel" }), 201);
+  for (const to of ["planned", "to_shoot", "shot"]) ok(await t.api("POST", `/concepts/${c.id}/move`, { to }));
+  ok(await t.api("POST", `/concepts/${c.id}/move`, { to: "posted", url: "https://www.instagram.com/reel/DhCqPRjSbGN/" }));
+  let v = ok(await t.api("GET", `/views/concepts/${c.id}`)); assert.equal(v.concept.post_on, "2026-12-17"); assert.match(v.concept.reel.posted_at, /^2026-12-17/);
+  ok(await t.api("PATCH", `/reels/${v.concept.reel.id}`, { posted_at: "2026-12-01T10:00:00.000Z" }));
+  v = ok(await t.api("GET", `/views/concepts/${c.id}`)); assert.equal(v.concept.post_on, "2026-12-01");
+  assert.equal(v.history.find(h => /Posted/.test(h.text)).at, "2026-12-01T10:00:00.000Z");
+});
+
 test("can't post without a link, and a deal can't close with a posted piece missing its link", async () => {
   const d = ok(await t.api("POST", "/deals", { brand: "Link Check Co", deliverables: [{ kind: "story", qty: 1 }], needs_product: false }), 201);
   ok(await t.api("POST", `/deals/${d.id}/move`, { to: "confirmed" }));
