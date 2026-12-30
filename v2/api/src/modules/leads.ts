@@ -45,7 +45,7 @@ export function stateOf(l: LeadRow & { outcome?: string | null; outcome_at?: str
   const closed = stage === "declined" || stage === "not_relevant";
   let ball: "reply_needed" | "follow_up_due" | "waiting" | "none" = "none", days = 0, reminder = 0;
   if (lastThem && (!lastUs || lastThem > lastUs) && (!closed || !l.outcome_at || lastThem > l.outcome_at)) ball = "reply_needed";
-  else if (lastUs && !closed && (stage === "lead" || !l.deal_status || l.deal_status === "new")) {   // once a deal is confirmed, the deal page drives follow-ups
+  else if (lastUs && !closed && shown.filter(s => s.side !== "note").pop()?.intent !== "declined" && (stage === "lead" || !l.deal_status || l.deal_status === "new")) {   // no follow-up after a no   // once a deal is confirmed, the deal page drives follow-ups
     days = Math.floor((at - Date.parse(lastUs)) / DAY); reminder = FOLLOW_UP_DAYS.filter(d => days >= d).length;
     ball = reminder ? "follow_up_due" : "waiting";
   }
