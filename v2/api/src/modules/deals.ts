@@ -72,7 +72,7 @@ async function syncFee(db: Db, d: DealRow) {
   } else if (pend) await db.run("UPDATE earnings SET status = 'cancelled', updated_at = ? WHERE id = ?", now(), pend.id);
 }
 
-const Deliverable = z.object({ kind: z.enum(["reel", "post", "story", "other"]), qty: z.number().int().min(1).max(30).default(1), label: opt(zText(120)), done: z.boolean().optional() });
+const Deliverable = z.object({ kind: z.enum(["reel", "post", "story", "other"]), qty: z.number().int().min(1).max(30).default(1), label: opt(zText(120)), done: z.boolean().optional(), rate: opt(zMoney) });   // rate = ₹ per unit
 const Item = z.object({ product_id: opt(z.number().int()), name: opt(zText(200)), url: opt(zText(1000)), worth: opt(zMoney), affiliate_url: opt(zText(1000)) });
 const Contact = z.object({ name: opt(zText(80)), role: opt(zText(80)), phone: opt(zText(40)), email: opt(zText(120)), instagram: opt(zText(200)) });   // a new brand POC (media kit form)
 const DealFields = z.object({
@@ -91,7 +91,7 @@ const LISTS = ["deliverables", "items", "contacts", "poc_ids"] as const;
 
 async function saveLists(db: Db, id: number, v: Partial<z.infer<typeof DealFields>>) {
   const st = [];
-  if (v.deliverables) st.push(db.stmt("DELETE FROM deal_deliverables WHERE deal_id = ?", id), ...v.deliverables.map(x => db.stmt("INSERT INTO deal_deliverables (deal_id, kind, qty, label, done) VALUES (?, ?, ?, ?, ?)", id, x.kind, x.qty, x.label ?? null, x.done ? 1 : 0)));
+  if (v.deliverables) st.push(db.stmt("DELETE FROM deal_deliverables WHERE deal_id = ?", id), ...v.deliverables.map(x => db.stmt("INSERT INTO deal_deliverables (deal_id, kind, qty, label, done, rate) VALUES (?, ?, ?, ?, ?, ?)", id, x.kind, x.qty, x.label ?? null, x.done ? 1 : 0, x.rate ?? null)));
   await db.batch(st);
   const d = await getDeal(db, id);
   if (v.poc_ids) {   // only people from this deal's brand or agency

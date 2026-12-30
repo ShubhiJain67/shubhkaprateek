@@ -39,10 +39,21 @@ function Proposal({ l }: { l: Lead }) {
   </div>;
 }
 
+/** 💬 opens the Instagram chat (thread id known) — else 👤 their profile — else a search for the name. Opening a chat marks it seen. */
+function chatLink(l: Lead) {
+  const tid = /^\d{6,}$/.test(l.thread_key) ? l.thread_key : (l.thread_key.match(/\/direct\/t\/(\d+)/) || [])[1];
+  const h = l.handle?.replace(/^@/, "");
+  return <span className="small">
+    {tid && <a href={`https://www.instagram.com/direct/t/${tid}/`} target="_blank" rel="noopener" title="Opens the chat — it will show as seen">💬 Open chat</a>}
+    {tid && h ? " · " : ""}{h && <a href={`https://www.instagram.com/${h}/`} target="_blank" rel="noopener">👤 @{h}</a>}
+    {!tid && !h && <a href={`https://www.instagram.com/direct/inbox/`} target="_blank" rel="noopener" title={`Find "${l.name}" in your inbox`}>💬 Find in inbox</a>}
+  </span>;
+}
+
 export function LeadRow({ l }: { l: Lead }) {
   return <div className="item" style={{ alignItems: "flex-start" }}>
     <span style={{ minWidth: 0, flex: 1 }}>
-      <span className="main-t">{"🔥".repeat(Math.max(0, l.priority - 3))}{l.name}</span> {l.handle && <a className="small" href={`https://www.instagram.com/${l.handle.replace(/^@/, "")}/`} target="_blank" rel="noopener">{l.handle}</a>}
+      <span className="main-t">{"🔥".repeat(Math.max(0, l.priority - 3))}{l.name}</span> {chatLink(l)}
       {" "}<span className="pill">{LEAD_KIND[l.kind] || l.kind}</span>{l.folder && l.folder !== "primary" && <span className="pill">📥 {FOLDER[l.folder]}</span>}<ByAI by={l.created_by} /><br />
       {l.summary && <span className="small">{l.summary}</span>}
       {l.last_their_text && <><br /><span className="sub">“{l.last_their_text.slice(0, 160)}{l.last_their_text.length > 160 ? "…" : ""}”</span></>}<br />

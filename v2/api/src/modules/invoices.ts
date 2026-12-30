@@ -106,13 +106,24 @@ export async function draftFromDeal(db: Db, dealId: number) {
   // their address / GSTIN / email: from the last invoice to the same party
   const last = await db.first<InvoiceRow>(`SELECT * FROM invoices WHERE ${agency ? "agency_id = ? AND bill_to_type = 'agency'" : "brand_id = ? AND bill_to_type = 'brand'"} ORDER BY id DESC LIMIT 1`, agency ? agency.id : d.brand_id);
   const poc = await db.first<{ name: string; email: string | null }>(`SELECT p.name, p.email FROM pocs p JOIN deal_pocs dp ON dp.poc_id = p.id WHERE dp.deal_id = ? AND ${agency ? "p.agency_id = ?" : "p.brand_id = ?"} ORDER BY p.id LIMIT 1`, dealId, agency ? agency.id : d.brand_id);
-  const dl = await db.all<{ kind: string; qty: number; label: string | null }>("SELECT kind, qty, label FROM deal_deliverables WHERE deal_id = ? ORDER BY id", dealId);
+  const dl = await db.all<{ kind: string; qty: number; label: string | null; rate: number | null }>("SELECT kind, qty, label, rate FROM deal_deliverables WHERE deal_id = ? ORDER BY id", dealId);
   const what = dl.map(x => x.kind === "other" ? x.label : `${x.qty} ${KIND_WORD[x.kind]?.[x.qty === 1 ? 0 : 1] ?? x.kind}`).filter(Boolean).join(" + ");
   const t = today();
   const terms = (await db.first<{ payment_days: number | null }>(`SELECT payment_days FROM ${agency ? "agencies" : "brands"} WHERE id = ?`, agency ? agency.id : d.brand_id))?.payment_days;
   return { deal_id: dealId, ...who, bill_to_attn: poc?.name ?? last?.bill_to_attn ?? null, bill_to_address: null, bill_to_gstin: null, bill_to_email: poc?.email ?? null, issue_date: t, due_date: d.payment_due && d.payment_due >= t ? d.payment_due : addDays(t, terms ?? 15), tds_pct: null,
     notes: null,   // no prefilled notes — you add your own if you want
-    lines: [{ description: `${d.package || TYPE_WORD[d.type]} for ${brand}${what ? ` — ${what}` : ""}`, qty: 1, rate: d.fee ?? 0 }] };
+    lines: invoiceLines(d, brand, what, dl) };
+}
+
+const NAME: Record<string, [string, string]> = { reel: ["Instagram reel", "Instagram reels"], post: ["Instagram post", "Instagram posts"], story: ["Instagram story", "Instagram stories"] };
+/** deliverables with their own charges → one line each (plus a line for any rest of the agreed fee); otherwise one line for the fee */
+function invoiceLines(d: { fee: number | null; package: string | null; type: string }, brand: string, what: string, dl: { kind: string; qty: number; label: string | null; rate: number | null }[]) {
+  const priced = dl.filter(x => x.rate != null && x.rate > 0);
+  if (!priced.length) return [{ description: `${d.package || TYPE_WORD[d.type]} for ${brand}${what ? ` — ${what}` : ""}`, qty: 1, rate: d.fee ?? 0 }];
+  const lines = priced.map(x => ({ description: x.kind === "other" ? (x.label || "Other") : `${NAME[x.kind]?.[x.qty === 1 ? 0 : 1] ?? x.kind} for ${brand}${x.label ? ` — ${x.label}` : ""}`, qty: x.qty, rate: x.rate! }));
+  const sum = lines.reduce((t, l) => t + l.qty * l.rate, 0);
+  if ((d.fee ?? 0) > sum) lines.push({ description: `${d.package || TYPE_WORD[d.type]} — rest of the agreed fee`, qty: 1, rate: (d.fee ?? 0) - sum });
+  return lines;
 }
 
 async function create(db: Db, v: z.infer<typeof InvoiceIn>) {

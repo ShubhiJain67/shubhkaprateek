@@ -43,7 +43,7 @@ function toBody(f: Form) {
   for (const k of DAY_MOMENTS) if (b[k]) b[k] = new Date(b[k] + "T12:00:00+05:30").toISOString();
   b.items = f.items.filter(i => i.name || i.url || i.worth).map(i => clean(i as any, ["worth"]));
   b.contacts = f.contacts.filter(c => c.name || c.phone || c.email || c.role || c.instagram).map(c => clean(c as any));
-  b.deliverables = f.deliverables.map(d => ({ kind: d.kind, qty: Number(d.qty) || 1, label: d.label || null, done: !!d.done }));
+  b.deliverables = f.deliverables.map(d => ({ kind: d.kind, qty: Number(d.qty) || 1, label: d.label || null, done: !!d.done, rate: d.rate === "" || d.rate == null ? null : Math.round(+d.rate) || null }));
   return b;
 }
 
@@ -81,12 +81,16 @@ function DealForm({ initial, onSave, onCancel, saveLabel }: { initial: Form; onS
       {d.return_product && <label className="f">Sent back on<input {...f("returned_at")} type="date" /></label>}<label className="f">Collab added on Instagram<input {...f("collab_added_at")} type="date" /></label>
       {d.show_in_kit && <label className="f">Views to show on the kit<input {...f("kit_views")} placeholder="e.g. 1.2M" /></label>}</div>}
 
-    <div><h3>What's owed</h3><div className="list">{d.deliverables.map((x, i) => <div key={i} className="row">
+    <div><h3>What's owed <span className="muted small">(₹ per unit is optional — priced items become separate invoice lines)</span></h3><div className="list">{d.deliverables.map((x, i) => <div key={i} className="row">
       <select value={x.kind} onChange={e => list("deliverables", i, { kind: e.target.value })} style={{ width: 140 }}><option value="reel">🎬 Reels</option><option value="post">🖼 Posts</option><option value="story">📱 Stories</option><option value="other">✔ Other</option></select>
       {x.kind === "other" ? <input placeholder="e.g. Raw footage, 3-month usage rights" value={x.label || ""} onChange={e => list("deliverables", i, { label: e.target.value })} style={{ flex: 1 }} /> : <input type="number" min={1} max={30} value={x.qty} onChange={e => list("deliverables", i, { qty: +e.target.value })} style={{ width: 90 }} />}
       {x.kind === "other" && <label className="check"><input type="checkbox" checked={!!x.done} onChange={e => list("deliverables", i, { done: e.target.checked })} /> done</label>}
+      <input placeholder={x.kind === "other" ? "₹ charge" : "₹ each"} inputMode="numeric" value={x.rate ?? ""} onChange={e => list("deliverables", i, { rate: e.target.value.replace(/[^\d]/g, "") })} style={{ width: 110 }} />
+      {x.rate ? <span className="small muted">= {rupees((x.kind === "other" ? 1 : Number(x.qty) || 1) * +x.rate)}</span> : null}
       <button type="button" className="x" onClick={() => patch({ deliverables: d.deliverables.filter((_, j) => j !== i) })}>✕</button></div>)}</div>
-      <button type="button" onClick={() => patch({ deliverables: [...d.deliverables, { kind: "story", qty: 1, label: null }] })}>+ Add</button></div>
+      <div className="row"><button type="button" onClick={() => patch({ deliverables: [...d.deliverables, { kind: "story", qty: 1, label: null }] })}>+ Add</button>
+        {(() => { const sum = d.deliverables.reduce((t, x) => t + (x.rate ? (x.kind === "other" ? 1 : Number(x.qty) || 1) * +x.rate : 0), 0); if (!sum) return null;
+          return <span className="small">Charges add up to <b>{rupees(sum)}</b>{+d.fee === sum ? " = the fee ✓" : <> · fee is {d.fee ? rupees(+d.fee) : "empty"} <button type="button" className="ghost" onClick={() => patch({ fee: String(sum) })}>Set fee to {rupees(sum)}</button></>}</span>; })()}</div></div>
 
     {d.needs_product && <div><h3>Products they send <span className="muted small">(worth counts in Earnings once received)</span></h3><div className="list">{d.items.map((x, i) => <div key={i} className="rowedit">
       <input placeholder="Product" value={x.name || ""} onChange={e => list("items", i, { name: e.target.value })} /><input placeholder="Link" value={x.url || ""} onChange={e => list("items", i, { url: e.target.value })} />
@@ -145,7 +149,7 @@ export function DealPage() {
           {d.brief_script && <div><b className="small">Script</b><pre className="pre">{d.brief_script}</pre></div>}</Card>}
         <Card title="The deal" right={!edit && <button onClick={() => setEdit(true)}>✏️ Edit</button>}>
           {edit ? <DealForm initial={toForm(v)} saveLabel="Save deal" onCancel={() => setEdit(false)} onSave={async b => { await api("PATCH", `/deals/${d.id}`, b); setEdit(false); }} />
-            : <KV rows={[["Type", TYPE[d.type]], ["Package", d.package], ["Fee", d.fee ? rupees(d.fee) : "Barter"], ["Affiliate", d.affiliate_pct != null ? `💰 ${d.affiliate_pct}%` : ""],
+            : <KV rows={[["Type", TYPE[d.type]], ["Package", d.package], ["Fee", d.fee ? rupees(d.fee) : "Barter"], ["Charges", v.deliverables.filter(x => x.rate).map(x => `${x.kind === "other" ? x.label || "Other" : `${x.qty} × ${x.kind}`} · ${rupees(+x.rate!)}${x.kind !== "other" && x.qty > 1 ? " each" : ""}`).join("\n")], ["Affiliate", d.affiliate_pct != null ? `💰 ${d.affiliate_pct}%` : ""],
               ["Agency", v.agency && <><Link to={`/agencies/${v.agency.id}`}>🏢 {v.agency.name}</Link> · {d.paid_by === "agency" ? "they pay us" : "brand pays us"} · cut {d.agency_cut != null ? rupees(d.agency_cut) : "not told"}</>],
               ["Who reached out", d.source], ["Email", d.email && <a href={`mailto:${d.email}`}>{d.email}</a>], ["Instagram", d.instagram], ["Approval", d.requires_approval ? "Brand approves before posting" : "No approval needed"],
               ["Shoot by", d.shoot_by && fmtDay(d.shoot_by, true)], ["Post by", d.post_by && fmtDay(d.post_by, true)], ["Payment due", d.payment_due && fmtDay(d.payment_due, true)],

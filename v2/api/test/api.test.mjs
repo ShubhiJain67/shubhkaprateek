@@ -253,6 +253,17 @@ test("who made what: Claude's and the job's records are marked; they can't delet
   ok(await t.api("DELETE", `/agencies/${mine.id}`));   // you still can
 });
 
+test("deliverables with their own charges become separate invoice lines", async () => {
+  const d = ok(await t.api("POST", "/deals", { brand: "Priced Co", fee: 10000, deliverables: [{ kind: "reel", qty: 2, rate: 3000 }, { kind: "story", qty: 2, rate: 500 }, { kind: "other", label: "Usage rights (30 days)", rate: 2000 }] }), 201);
+  const v = ok(await t.api("GET", `/views/deals/${d.id}`)); assert.equal(v.deliverables[0].rate, 3000);
+  const inv = ok(await t.api("POST", `/invoices/from-deal/${d.id}`), 201);
+  assert.deepEqual(inv.lines.map(l => [l.description, l.qty, l.rate]), [["Instagram reels for Priced Co", 2, 3000], ["Instagram stories for Priced Co", 2, 500], ["Usage rights (30 days)", 1, 2000], ["Instagram collaboration — rest of the agreed fee", 1, 1000]]);
+  assert.equal(inv.subtotal, 10000, "lines add up to the agreed fee");
+  const d2 = ok(await t.api("POST", "/deals", { brand: "Priced Co", fee: 12000, deliverables: [{ kind: "reel", qty: 1, rate: 8000 }] }), 201);
+  const inv2 = ok(await t.api("POST", `/invoices/from-deal/${d2.id}`), 201);
+  assert.equal(inv2.lines.length, 2, "the rest of the fee gets its own line"); assert.equal(inv2.subtotal, 12000);
+});
+
 test("can't post without a link, and a deal can't close with a posted piece missing its link", async () => {
   const d = ok(await t.api("POST", "/deals", { brand: "Link Check Co", deliverables: [{ kind: "story", qty: 1 }], needs_product: false }), 201);
   ok(await t.api("POST", `/deals/${d.id}/move`, { to: "confirmed" }));

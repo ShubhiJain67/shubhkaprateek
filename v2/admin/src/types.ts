@@ -18,7 +18,7 @@ export interface Product { id: number; name: string; brand_id: number | null; br
 export interface Reel { id: number; kind: Kind; ig_code: string | null; url: string; concept_id: number | null; title: string | null; cover: string | null; posted_at: string | null; views: number | null; on_site: boolean; product_ids: number[] }
 export interface Earning { id: number; source: "fee" | "product" | "affiliate" | "amazon" | "other"; deal_id: number | null; brand_id: number | null; brand?: string | null; agency_id?: number | null; agency?: string | null; amount: number; label: string | null; earned_on: string; due_on: string | null; status: "pending" | "received" | "cancelled"; received_at: string | null; ref: string | null; batch: string | null; deal_type?: string | null }
 export interface CategoryNode { id: string; name: string; emoji: string | null; theme: boolean; keywords: string[]; cover: string | null; sub: CategoryNode[] }
-export interface Deliverable { id?: number; kind: "reel" | "post" | "story" | "other"; qty: number; label: string | null; done?: number | boolean }
+export interface Deliverable { id?: number; kind: "reel" | "post" | "story" | "other"; qty: number; label: string | null; done?: number | boolean; rate?: number | string | null }
 export interface DealItem { id?: number; product_id: number | null; name: string | null; url: string | null; worth: number | null; affiliate_url: string | null }
 export interface Contact { name: string | null; role: string | null; phone: string | null; email: string | null; instagram?: string | null }
 export interface Deal {
