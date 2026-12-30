@@ -1,15 +1,43 @@
 // Leads: brands / agencies who messaged us about work (found by the daily Instagram inbox job, 8 PM).
 // "✅ Followed up" hides one from Today until they message again; "✖ Not a collab" hides it for good.
 import { useState } from "react";
+import { TYPE } from "../ui/ui";
 import { Link } from "react-router-dom";
 import { api, useGet } from "../api";
 import { Act, ByAI, Card, Empty, Loading, Page, fmtDay, fmtTime } from "../ui/ui";
 
 export interface Lead { id: number; thread_key: string; handle: string | null; name: string; folder: string | null; kind: string; priority: number; summary: string | null;
   last_their_at: string | null; last_their_text: string | null; last_our_at: string | null; status: "open" | "followed_up" | "dismissed";
-  brand_id: number | null; agency_id: number | null; deal_id: number | null; brand: string | null; agency: string | null; created_by?: string | null }
+  brand_id: number | null; agency_id: number | null; deal_id: number | null; brand: string | null; agency: string | null; created_by?: string | null;
+  approved_at: string | null; proposal: { agency?: { name: string; instagram?: string | null; website?: string | null; email?: string | null; phone?: string | null; poc?: { name: string; phone?: string | null; email?: string | null; instagram?: string | null } } | null;
+    brand?: { name: string; instagram?: string | null; website?: string | null; email?: string | null; phone?: string | null } | null;
+    brief?: { type: string; fee?: number | null; deliverables?: { kind: string; qty: number }[] } | null } | null }
 export const LEAD_KIND: Record<string, string> = { paid: "💰 Paid", barter: "🎁 Barter", collab: "🤝 Collab", ugc: "📹 UGC", pr: "📦 PR", shoutout: "📢 Shoutout", campaign: "📣 Campaign", rate_ask: "💬 Asked rates", other: "✉️ Other" };
 const FOLDER: Record<string, string> = { primary: "Primary", general: "General", requests: "Request", hidden: "Hidden request" };
+
+/** what Approve will create — you check it, change it, then approve */
+function Proposal({ l }: { l: Lead }) {
+  const p = l.proposal || {}, [edit, setEdit] = useState(false);
+  const [v, setV] = useState({ agency: p.agency?.name || "", poc: p.agency?.poc?.name || "", brand: p.brand?.name || "", deal: !!p.brief, type: p.brief?.type || "collab", fee: String(p.brief?.fee ?? ""), reels: String(p.brief?.deliverables?.find(d => d.kind === "reel")?.qty ?? 1) });
+  const parts = [p.agency && `🏢 agency ${p.agency.name}${p.agency.poc ? ` (+ 👤 ${p.agency.poc.name})` : ""}`, p.brand && `🏷️ brand ${p.brand.name}${[p.brand.website, p.brand.email, p.brand.phone].some(Boolean) ? " with its contact details" : ""}`,
+    p.brief && `🤝 New ${TYPE[p.brief.type] || p.brief.type} deal${p.brief.fee ? ` ₹${p.brief.fee.toLocaleString("en-IN")}` : ""}`].filter(Boolean);
+  if (l.approved_at) return null;
+  const save = () => api("PATCH", `/leads/${l.id}/proposal`, {
+    agency: v.agency.trim() ? { ...(p.agency || {}), name: v.agency.trim(), poc: v.poc.trim() ? { ...(p.agency?.poc || {}), name: v.poc.trim() } : undefined } : null,
+    brand: v.brand.trim() ? { ...(p.brand || {}), name: v.brand.trim() } : null,
+    brief: v.deal && v.brand.trim() ? { type: v.type, fee: v.fee ? Math.round(+v.fee) : null, deliverables: [{ kind: "reel", qty: Math.max(1, +v.reels || 1) }] } : null }).then(() => setEdit(false));
+  return <div className="proposal small">
+    {edit ? <div className="stack" style={{ gap: 6 }}>
+      <div className="row"><input placeholder="Agency (empty = none)" value={v.agency} onChange={e => setV({ ...v, agency: e.target.value })} /><input placeholder="Agency person" value={v.poc} onChange={e => setV({ ...v, poc: e.target.value })} />
+        <input placeholder="Brand (empty = none)" value={v.brand} onChange={e => setV({ ...v, brand: e.target.value })} /></div>
+      <div className="row"><label className="check"><input type="checkbox" checked={v.deal} onChange={e => setV({ ...v, deal: e.target.checked })} /> Make a New deal</label>
+        {v.deal && <><select value={v.type} onChange={e => setV({ ...v, type: e.target.value })} style={{ width: "auto" }}>{Object.entries(TYPE).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
+          <input placeholder="Fee ₹ (empty = barter)" inputMode="numeric" value={v.fee} onChange={e => setV({ ...v, fee: e.target.value })} style={{ width: 150 }} />
+          <input inputMode="numeric" value={v.reels} onChange={e => setV({ ...v, reels: e.target.value })} style={{ width: 60 }} title="Reels" /> reels</>}</div>
+      <div className="row"><Act className="main" run={save} done="Saved">Save</Act><button type="button" onClick={() => setEdit(false)}>Cancel</button></div></div>
+    : <span><b>On approve:</b> {parts.length ? parts.join(" · ") : "nothing to create — it stays a lead"} <button className="ghost" onClick={() => setEdit(true)}>✏️ Change</button></span>}
+  </div>;
+}
 
 export function LeadRow({ l }: { l: Lead }) {
   return <div className="item" style={{ alignItems: "flex-start" }}>
@@ -19,9 +47,11 @@ export function LeadRow({ l }: { l: Lead }) {
       {l.summary && <span className="small">{l.summary}</span>}
       {l.last_their_text && <><br /><span className="sub">“{l.last_their_text.slice(0, 160)}{l.last_their_text.length > 160 ? "…" : ""}”</span></>}<br />
       <span className="sub">{l.last_their_at ? `they wrote ${fmtDay(l.last_their_at)} ${fmtTime(l.last_their_at)}` : ""}
-        {l.agency_id && <> · <Link to={`/agencies/${l.agency_id}`}>🏢 {l.agency}</Link></>}{l.brand_id && <> · <Link to={`/brands/${l.brand_id}`}>🏷️ {l.brand}</Link></>}{l.deal_id && <> · <Link to={`/deals/${l.deal_id}`}>🤝 deal</Link></>}</span>
+        {l.approved_at && <> · ✅ approved</>}{l.agency_id && <> · <Link to={`/agencies/${l.agency_id}`}>🏢 {l.agency}</Link></>}{l.brand_id && <> · <Link to={`/brands/${l.brand_id}`}>🏷️ {l.brand}</Link></>}{l.deal_id && <> · <Link to={`/deals/${l.deal_id}`}>🤝 deal</Link></>}</span>
+      <Proposal l={l} />
     </span>
     <span className="row" style={{ flexShrink: 0 }}>
+      {!l.approved_at && l.status !== "dismissed" && <Act className="main" run={() => api("POST", `/leads/${l.id}/approve`)} done="✅ Approved — added to your dashboard">✅ Approve</Act>}
       {l.status === "open" ? <><Act className="ok" run={() => api("POST", `/leads/${l.id}/followed-up`)} done="Hidden until they message again">✅ Followed up</Act>
         <Act run={() => api("POST", `/leads/${l.id}/dismiss`)} done="Hidden">✖ Not a collab</Act></>
         : <Act run={() => api("POST", `/leads/${l.id}/reopen`)} done="Back on Today">↺ Reopen</Act>}
@@ -31,7 +61,7 @@ export function LeadRow({ l }: { l: Lead }) {
 
 export function Leads() {
   const [tab, setTab] = useState("open"); const { data, error } = useGet<Lead[]>(`/leads?status=${tab}`);
-  return <Page title="📩 Leads" sub={<p className="muted small" style={{ margin: 0 }}>Found every day at 8 PM in the Instagram inbox (Primary, General, Requests, Hidden requests) — without opening unread chats.</p>}>
+  return <Page title="📩 Leads" sub={<p className="muted small" style={{ margin: 0 }}>Nothing is added to your brands, agencies or deals until you press ✅ Approve. Found every day at 8 PM in the Instagram inbox (Primary, General, Requests, Hidden requests) — without opening unread chats.</p>}>
     <div className="tabs">{[["open", "Waiting on us"], ["followed_up", "Followed up"], ["dismissed", "Not a collab"]].map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}</div>
     {!data ? <Loading error={error} /> : <Card>{data.length ? <div className="list">{data.map(l => <LeadRow key={l.id} l={l} />)}</div> : <Empty>Nothing here.</Empty>}</Card>}
   </Page>;

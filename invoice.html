@@ -61,7 +61,7 @@ td{padding:12px 8px;border-bottom:1px solid var(--line);vertical-align:top}
   catch (e) { app.innerHTML = `<p class="msg">${String(e.message) === "404" ? "This invoice link is invalid." : "Couldn't load the invoice — please try again in a moment."}</p>`; return; }
   const me = v.issuer || {}, bank = me.bank || {}, to = v.bill_to || {};
   document.title = `Invoice ${v.number} · ${me.name || "ShubhKaPrateek"}`;
-  const stamp = { paid: "PAID", part_paid: "PART PAID", cancelled: "CANCELLED", overdue: "DUE" }[v.status];
+  const stamp = { paid: "PAID", part_paid: "PART PAID", cancelled: "CANCELLED" }[v.status];   // no "DUE" stamp on overdue invoices
   const payRows = [["Account name", bank.account_name], ["Account number", bank.account_number], ["IFSC", bank.ifsc], ["Bank", [bank.bank_name, bank.branch].filter(Boolean).join(", ")], ["UPI", me.upi]].filter(r => r[1]);
   app.innerHTML = `
   <div class="tools"><button onclick="navigator.clipboard&&navigator.clipboard.writeText(location.href).then(()=>this.textContent='Link copied ✓')">Copy link</button><button class="main" onclick="print()">Download PDF</button></div>

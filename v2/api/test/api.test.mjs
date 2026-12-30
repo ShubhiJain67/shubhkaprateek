@@ -218,11 +218,18 @@ test("leads: the inbox job creates agency + POC + deal + history; followed up hi
     agency: { name: "Lead Media Co", poc: { name: "Riya Sharma", phone: "7011132701", instagram: "withriya.sharma" } }, brand: { name: "Lead Brand X" },
     brief: { type: "shoutout", fee: 3500, deliverables: [{ kind: "reel", qty: 1 }] } };
   let r = ok(await t.api("POST", "/leads/ingest", { items: [item] })).results[0];
-  assert.equal(r.status, "open"); assert.ok(r.agency && r.brand && r.deal, "agency, brand and deal created");
-  const deal = ok(await t.api("GET", `/views/deals/${r.deal}`)); assert.equal(deal.deal.agency_id > 0, true); assert.equal(deal.deal.fee, 3500); assert.equal(deal.deal.type, "shoutout");
+  assert.equal(r.status, "open"); assert.equal(r.needs_approval, true);
+  assert.ok(!ok(await t.api("GET", "/agencies")).some(a => a.name === "Lead Media Co"), "nothing is created before you approve");
+  const lead0 = ok(await t.api("GET", "/leads?status=open")).find(l => l.id === r.lead_id); assert.equal(lead0.proposal.agency.name, "Lead Media Co");
+  ok(await t.api("PATCH", `/leads/${r.lead_id}/proposal`, { brief: { type: "shoutout", fee: 3000, deliverables: [{ kind: "reel", qty: 1 }] } }));
+  assert.equal((await t.call("POST", `/api/v1/leads/${r.lead_id}/approve`, {}, { "X-Actor": "claude" })).status, 403, "only you approve");
+  const ap = ok(await t.api("POST", `/leads/${r.lead_id}/approve`)); assert.ok(ap.made.agency && ap.made.brand && ap.made.deal, "approve makes agency, brand and deal");
+  assert.equal((await t.api("POST", `/leads/${r.lead_id}/approve`)).status, 409);
+  r = { ...r, deal: ap.made.deal };
+  const deal = ok(await t.api("GET", `/views/deals/${r.deal}`)); assert.equal(deal.deal.agency_id > 0, true); assert.equal(deal.deal.fee, 3000, "your edit to the proposal was used"); assert.equal(deal.deal.type, "shoutout");
   let today = ok(await t.api("GET", "/views/today")); assert.ok(today.reply_first.some(l => l.id === r.lead_id));
   // the same thread again (no new message) creates nothing new
-  const again = ok(await t.api("POST", "/leads/ingest", { items: [item] })).results[0]; assert.equal(again.new_message, false); assert.equal(again.deal, undefined);
+  const again = ok(await t.api("POST", "/leads/ingest", { items: [item] })).results[0]; assert.equal(again.new_message, false); assert.equal(again.needs_approval, false);
   ok(await t.api("POST", `/leads/${r.lead_id}/followed-up`));
   today = ok(await t.api("GET", "/views/today")); assert.ok(!today.reply_first.some(l => l.id === r.lead_id), "hidden after follow-up");
   // they write again → back on Today; our reply after it → off again

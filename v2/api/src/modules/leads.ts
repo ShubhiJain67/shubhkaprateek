@@ -2,7 +2,7 @@
 // Today shows the open ones ("reply first"). Marking one followed up hides it until they message again.
 import { z } from "zod";
 import { router } from "../app.ts";
-import { Db, now } from "../lib/db.ts";
+import { Db, json, now } from "../lib/db.ts";
 import { AppError, body, idParam, notFound, opt, zMoney, zText } from "../lib/http.ts";
 import { logEvent } from "../lib/core.ts";
 import { brandIdFor } from "./brands.ts";
@@ -18,9 +18,9 @@ const handleOf = (v?: string | null) => { const h = String(v || "").trim().repla
 const later = (a?: string | null, b?: string | null) => !!a && (!b || a > b);
 
 export async function readLeads(db: Db, where = "1 = 1", ...args: unknown[]) {
-  return db.all<LeadRow & { brand: string | null; agency: string | null }>(`SELECT l.*, b.name AS brand, a.name AS agency FROM leads l
+  return (await db.all<LeadRow & { brand: string | null; agency: string | null; proposal: string | null }>(`SELECT l.*, b.name AS brand, a.name AS agency FROM leads l
     LEFT JOIN brands b ON b.id = l.brand_id LEFT JOIN agencies a ON a.id = l.agency_id WHERE ${where}
-    ORDER BY l.priority DESC, COALESCE(l.last_their_at, l.created_at) DESC`, ...args);
+    ORDER BY l.priority DESC, COALESCE(l.last_their_at, l.created_at) DESC`, ...args)).map(l => ({ ...l, proposal: json(l.proposal, null) }));
 }
 
 const Poc = z.object({ name: zText(80).min(1), role: opt(zText(80)), phone: opt(zText(40)), email: opt(zText(120)), instagram: opt(zText(200)) });
@@ -49,51 +49,66 @@ async function pocFor(db: Db, owner: { brand_id?: number; agency_id?: number }, 
     instagram: handleOf(p.instagram), notes: "Added by the daily inbox job", created_at: now(), updated_at: now() });
 }
 
-/** one DM thread the job looked at → lead updated; agency / brand / POC / deal created when new; history lines written */
+const Proposal = z.object({ agency: Item.shape.agency.nullable(), brand: Item.shape.brand.nullable(), brief: Item.shape.brief.nullable() }).partial();
+type ProposalT = z.infer<typeof Proposal>;
+const dmText = (l: { name: string; handle: string | null; folder: string | null; summary: string | null; last_their_text: string | null }) =>
+  `📩 Instagram DM${l.folder && l.folder !== "primary" ? ` (${l.folder})` : ""} from ${l.name}${l.handle ? " " + l.handle : ""}: ${l.summary || l.last_their_text || "new message"}`;
+
+/** one DM thread the job / Claude looked at → the lead is saved with what it proposes to create. Nothing else is created until you approve it. */
 export async function ingest(db: Db, v: z.infer<typeof Item>) {
-  const old = await db.first<LeadRow>("SELECT * FROM leads WHERE thread_key = ?", v.thread_key);
+  const old = await db.first<LeadRow & { proposal: string | null; approved_at: string | null }>("SELECT * FROM leads WHERE thread_key = ?", v.thread_key);
   const fresh = later(v.their_at, old?.last_their_at) || (!old && !v.their_at);
-  const made: Record<string, unknown> = {};
-  let agency_id = old?.agency_id ?? null, brand_id = old?.brand_id ?? null, deal_id = old?.deal_id ?? null;
-  // company mobile / email / website fill only empty fields (never overwrite what's there)
-  const fill = async (table: "brands" | "agencies", id: number, x: { website?: string | null; email?: string | null; phone?: string | null }) => {
-    for (const k of ["website", "email", "phone"] as const) if (x[k]) await db.run(`UPDATE ${table} SET ${k} = ? WHERE id = ? AND (${k} IS NULL OR ${k} = '')`, x[k], id); };
-  if (v.agency) { const a = await agencyFor(db, v.agency); agency_id = a.id; if (a.created) made.agency = v.agency.name; if (v.agency.poc) await pocFor(db, { agency_id }, v.agency.poc);
-    await fill("agencies", agency_id!, v.agency); }
-  if (v.brand) {
-    const before = await db.first<{ id: number }>("SELECT id FROM brands WHERE lower(name) = lower(?)", v.brand.name.trim());
-    brand_id = await brandIdFor(db, v.brand.name); if (!before) made.brand = v.brand.name;
-    const ig = handleOf(v.brand.instagram); if (ig) await db.run("UPDATE brands SET instagram = ? WHERE id = ? AND (instagram IS NULL OR instagram = '')", ig, brand_id);
-    await fill("brands", brand_id, v.brand);
-    if (v.brand.poc && !v.agency) await pocFor(db, { brand_id }, v.brand.poc);
-  }
-  // a real brief with a named brand becomes a New deal (once per lead)
-  if (v.brief && brand_id && !deal_id) {
-    deal_id = await createDeal(db, { brand: (await db.first<{ name: string }>("SELECT name FROM brands WHERE id = ?", brand_id))!.name, type: v.brief.type, fee: v.brief.fee ?? null,
-      agency_id, source: agency_id ? "agency" : "inbound", instagram: handleOf(v.handle), message: [v.summary, v.their_text].filter(Boolean).join("\n\n").slice(0, 4000) || null,
-      deliverables: v.brief.deliverables?.length ? v.brief.deliverables : undefined } as any, `From an Instagram DM${v.agency ? ` via ${v.agency.name}` : ""}`);
-    made.deal = deal_id;
-  }
+  const prev: ProposalT = old?.proposal ? JSON.parse(old.proposal) : {};
+  const proposal: ProposalT = { agency: v.agency ?? prev.agency ?? null, brand: v.brand ?? prev.brand ?? null, brief: v.brief ?? prev.brief ?? null };
   const row: Record<string, unknown> = { name: v.name, handle: handleOf(v.handle) ?? old?.handle ?? null, folder: v.folder ?? old?.folder ?? null, kind: v.kind, priority: v.priority,
-    summary: v.summary ?? old?.summary ?? null, brand_id, agency_id, deal_id, updated_at: now() };
+    summary: v.summary ?? old?.summary ?? null, proposal: JSON.stringify(proposal), updated_at: now() };
   if (later(v.their_at, old?.last_their_at)) Object.assign(row, { last_their_at: v.their_at, last_their_text: v.their_text ?? null });
   if (later(v.our_at, old?.last_our_at)) row.last_our_at = v.our_at;
   const theirs = (row.last_their_at as string) ?? old?.last_their_at ?? null, ours = (row.last_our_at as string) ?? old?.last_our_at ?? null;
   // open when they wrote after our last reply and after "followed up"; a dismissed lead stays dismissed
-  const handled = [ours, old?.followed_up_at].filter(Boolean).sort().pop() ?? null;   // our last reply or "followed up", whichever is later
+  const handled = [ours, old?.followed_up_at].filter(Boolean).sort().pop() ?? null;
   const status = old?.status === "dismissed" ? "dismissed" : !theirs ? (old?.status ?? "open") : later(theirs, handled) ? "open" : "followed_up";
   row.status = status;
   let id: number;
   if (old) { await db.update("leads", old.id, row); id = old.id; }
   else id = await db.insert("leads", { platform: "instagram", thread_key: v.thread_key, ...row, last_their_at: row.last_their_at ?? null, last_their_text: row.last_their_text ?? null, created_at: now() });
-  if (fresh) {   // the conversation shows up in their history
-    const text = `📩 Instagram DM${v.folder && v.folder !== "primary" ? ` (${v.folder})` : ""} from ${v.name}${handleOf(v.handle) ? " " + handleOf(v.handle) : ""}: ${v.summary || v.their_text || "new message"}`;
-    const at = v.their_at ?? now();
-    if (agency_id) await logEvent(db, { on: { type: "agency", id: agency_id }, at, text });
-    if (brand_id) await logEvent(db, { on: { type: "brand", id: brand_id }, at, text });
-    if (deal_id && !made.deal) await logEvent(db, { on: { type: "deal", id: deal_id }, at, text });
+  // already approved → a new message from them goes into the history of what it's linked to
+  if (fresh && old?.approved_at) {
+    const at = v.their_at ?? now(), text = dmText({ ...old, ...(row as any) });
+    if (old.agency_id) await logEvent(db, { on: { type: "agency", id: old.agency_id }, at, text });
+    if (old.brand_id) await logEvent(db, { on: { type: "brand", id: old.brand_id }, at, text });
+    if (old.deal_id) await logEvent(db, { on: { type: "deal", id: old.deal_id }, at, text });
   }
-  return { lead_id: id, status, new_message: fresh, ...made };
+  return { lead_id: id, status, new_message: fresh, needs_approval: !old?.approved_at };
+}
+
+/** you approved a lead: make what it proposes (agency, brand, POCs, company details, a New deal for a real brief) and write the history */
+export async function approve(db: Db, id: number) {
+  const l = await db.first<LeadRow & { proposal: string | null; approved_at: string | null; created_by: string | null }>("SELECT * FROM leads WHERE id = ?", id);
+  if (!l) throw notFound("Lead"); if (l.approved_at) throw new AppError("Already approved", 409);
+  const p: ProposalT = l.proposal ? JSON.parse(l.proposal) : {}, made: Record<string, unknown> = {};
+  let agency_id = l.agency_id, brand_id = l.brand_id, deal_id = l.deal_id;
+  const fill = async (table: "brands" | "agencies", rid: number, x: { website?: string | null; email?: string | null; phone?: string | null }) => {   // never overwrites
+    for (const k of ["website", "email", "phone"] as const) if (x[k]) await db.run(`UPDATE ${table} SET ${k} = ? WHERE id = ? AND (${k} IS NULL OR ${k} = '')`, x[k], rid); };
+  if (p.agency) { const a = await agencyFor(db, p.agency); agency_id = a.id; if (a.created) made.agency = p.agency.name; if (p.agency.poc) await pocFor(db, { agency_id }, p.agency.poc); await fill("agencies", agency_id, p.agency); }
+  if (p.brand) {
+    const before = await db.first<{ id: number }>("SELECT id FROM brands WHERE lower(name) = lower(?)", p.brand.name.trim());
+    brand_id = await brandIdFor(db, p.brand.name); if (!before) made.brand = p.brand.name;
+    const ig = handleOf(p.brand.instagram); if (ig) await db.run("UPDATE brands SET instagram = ? WHERE id = ? AND (instagram IS NULL OR instagram = '')", ig, brand_id);
+    await fill("brands", brand_id, p.brand); if (p.brand.poc && !p.agency) await pocFor(db, { brand_id }, p.brand.poc);
+  }
+  if (p.brief && brand_id && !deal_id) {
+    deal_id = await createDeal(db, { brand: (await db.first<{ name: string }>("SELECT name FROM brands WHERE id = ?", brand_id))!.name, type: p.brief.type, fee: p.brief.fee ?? null,
+      agency_id, source: agency_id ? "agency" : "inbound", instagram: l.handle, message: [l.summary, l.last_their_text].filter(Boolean).join("\n\n").slice(0, 4000) || null,
+      deliverables: p.brief.deliverables?.length ? p.brief.deliverables : undefined } as any, `From an Instagram DM${p.agency ? ` via ${p.agency.name}` : ""}`);
+    made.deal = deal_id;
+  }
+  await db.update("leads", id, { agency_id, brand_id, deal_id, approved_at: now(), updated_at: now() });
+  const at = l.last_their_at ?? now(), text = dmText(l);
+  if (agency_id) await logEvent(db, { on: { type: "agency", id: agency_id }, at, text });
+  if (brand_id) await logEvent(db, { on: { type: "brand", id: brand_id }, at, text });
+  if (deal_id && !made.deal) await logEvent(db, { on: { type: "deal", id: deal_id }, at, text });
+  return made;
 }
 
 export const leads = router()
@@ -108,6 +123,20 @@ export const leads = router()
       brand_id: opt(z.number().int()), agency_id: opt(z.number().int()), deal_id: opt(z.number().int()) })), db = c.var.db;
     if (!(await db.first("SELECT 1 FROM leads WHERE id = ?", id))) throw notFound("Lead");
     await db.update("leads", id, { ...v, updated_at: now() }); return c.json((await readLeads(db, "l.id = ?", id))[0]);
+  })
+  .post("/:id/approve", async c => {   // only you: makes the agency / brand / POCs / deal the lead proposes
+    if (c.var.db.actor !== "you") throw new AppError("Only Shubhi approves leads", 403);
+    const id = idParam(c), lead = await c.var.db.first<{ created_by: string | null }>("SELECT created_by FROM leads WHERE id = ?", id);
+    // the records are tagged with whoever proposed them (the inbox job or Claude), so "Who added what" stays honest
+    const by = lead?.created_by === "job" || lead?.created_by === "claude" ? lead.created_by : "you";
+    const made = await approve(new Db(c.env.DB, by), id); return c.json({ made, lead: (await readLeads(c.var.db, "l.id = ?", id))[0] });
+  })
+  .patch("/:id/proposal", async c => {   // change what Approve will create (e.g. the brand's name, the fee) — null removes a part
+    const id = idParam(c), v = await body(c, Proposal), db = c.var.db;
+    const l = await db.first<{ proposal: string | null; approved_at: string | null }>("SELECT proposal, approved_at FROM leads WHERE id = ?", id); if (!l) throw notFound("Lead");
+    if (l.approved_at) throw new AppError("Already approved — change the brand / agency / deal itself", 409);
+    await db.update("leads", id, { proposal: JSON.stringify({ ...(l.proposal ? JSON.parse(l.proposal) : {}), ...v }), updated_at: now() });
+    return c.json((await readLeads(db, "l.id = ?", id))[0]);
   })
   .post("/:id/followed-up", async c => {   // hide until they message again
     const id = idParam(c), db = c.var.db, l = await db.first<LeadRow>("SELECT * FROM leads WHERE id = ?", id); if (!l) throw notFound("Lead");

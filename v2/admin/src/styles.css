@@ -150,3 +150,4 @@ a.item:hover { border-color: var(--accent); }
 .chip-f.on { border-color: var(--ink); background: var(--ink); color: #fff; } .chip-f.on .muted { color: #e9ddd5; }
 
 .pill.by-ai { background: #eef0ff; color: #4a4fb5; }
+.proposal { margin-top: 6px; padding: 6px 10px; border-radius: 10px; background: #f6f1ec; }
