@@ -735,6 +735,7 @@
   //   1) same character — names in Settings → Website → "characters" (e.g. "More in Hulk")
   //   2) same sub-category (e.g. "More in Comforters & Blankets")
   //   3) same theme (e.g. "More in Marvel")
+  //   4) same brand (e.g. "More from LEGO")
   // A product appears in only one rail (the first that fits).
   const norm = v => " " + String(v).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() + " ";
   const characters = (site.characters || []).map(n => ({ name: n, key: norm(n) }));
@@ -748,12 +749,12 @@
       if (!list.length) return;
       list.forEach(o => used.add(o)); rails.push({ title, list });
     };
-    if (p.brand) add("More from " + p.brand, others.filter(o => bkey(o.brand) === bkey(p.brand)));
     characters.filter(c => norm(p.name).includes(c.key))
       .forEach(c => add("More in " + c.name, others.filter(o => norm(o.name).includes(c.key))));
     const own = catsOf(p);
     own.filter(c => !(catById[c] || {}).theme).forEach(c => add("More in " + catOf(c).name, others.filter(o => catsOf(o).includes(c))));
     own.filter(c => (catById[c] || {}).theme).forEach(c => add("More in " + catOf(c).name, others.filter(o => catsOf(o).includes(c))));
+    if (p.brand) add("More from " + p.brand, others.filter(o => bkey(o.brand) === bkey(p.brand)));   // last, after the category rails
     return rails;
   }
   function reelTile(r) {
@@ -792,7 +793,6 @@
           <div class="pd-actions"><span class="vbuy">${buyBtn(v)}</span>
             <button class="rp-share" type="button" data-share>🔗 Copy link</button></div>
           ${inReels.length ? `<p class="rp-sub">Featured in ${inReels.length} reel${inReels.length === 1 ? "" : "s"}</p>` : ""}
-          ${(go => go ? `<a class="pd-brand" href="/go/${esc(go)}?from=product" target="_blank" rel="noopener">More from ${esc(p.brand)} ↗</a>` : "")(brandGo.get(String(p.brand || "").trim().toLowerCase()))}
         </div>
       </div>
       ${inReels.length ? `<h3 class="pd-h">Seen in ${inReels.length === 1 ? "this reel" : "these reels"}</h3>
