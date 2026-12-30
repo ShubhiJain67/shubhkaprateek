@@ -1085,7 +1085,7 @@
   },
   {
     "id": 80,
-    "name": "L.O.T Build",
+    "name": "Hogwarts Castle 3D Build",
     "brand": "Legend of Toys",
     "category": [
       "toys",
@@ -1233,6 +1233,37 @@
         "name": "Default",
         "link": "https://www.digitek.net.in/products/digitek-dp-150-45w-portable-high-definition-led-projector?_pos=1&_psq=projector&_psid=3be8ba54f&_ss=e",
         "image": "https://www.digitek.net.in/cdn/shop/files/DP-150PDF_page-0001.jpg?v=1785301373&width=2048"
+      }
+    ]
+  },
+  {
+    "id": 91,
+    "name": "Vision Board Activity Book",
+    "brand": "Ocean Bloom Books",
+    "category": [
+      "date-night",
+      "diy"
+    ],
+    "variants": [
+      {
+        "name": "Default",
+        "link": "https://www.amazon.in/Vision-Activity-Exercises-Stickers-Affirmation/dp/B0HG7W2613/ref=sr_1_4?crid=3BJATTVOZOVEB&dib=eyJ2IjoiMSJ9.MK6ZCM8PHvfq5P-cBvXsnfDD8Icva2-NDXL2dUOr8F8EXEmhiLMR4hqR5HTsuzqeXtUHAPovsqlhdvZyHXPsBkDohQbEWM_D_j3btiqd-bbXfhKRK6G9Hzp741bVv8Dsm039eFZtiRq3Gpy5qEUafYcZPmwVj2THove8GsLuwe6mf7GidyT75FKmwcE2e78c4YNfMYz7nImVK8_zFAKvvRTCTtKg9NIdZ6boN-5C0VE.tmiK2HM4wCM_oaiVQPvg3i-ufieg57ilJSQrJrv_-mM&dib_tag=se&keywords=vision+board+book&qid=1798619179&sprefix=vision+boa%2Caps%2C411&sr=8-4",
+        "image": "https://m.media-amazon.com/images/W/BW_MEDIAX_AVIF_MEASUREMENT_1306696-T4/images/I/71tu9BOIEiL._SL1500_.jpg"
+      }
+    ]
+  },
+  {
+    "id": 92,
+    "name": "Hogwarts Express 3D Build",
+    "brand": "Legend of Toys",
+    "category": [
+      "harry-potter"
+    ],
+    "variants": [
+      {
+        "name": "Default",
+        "link": "https://www.legendoftoys.com/products/l-o-t-build-hogwarts-express",
+        "image": "https://www.legendoftoys.com/cdn/shop/files/1_f37fc7b4-8594-4079-bc36-febf6efbafc3.webp?v=1797837051&width=1024"
       }
     ]
   }

@@ -299,6 +299,12 @@
   ],
   "brandCollabs": [
     {
+      "brand": "Ocean Bloom Books",
+      "code": "DhkFlhTy6kR",
+      "views": "",
+      "cover": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/cover-DhkFlhTy6kR.jpg"
+    },
+    {
       "brand": "Legend of Toys",
       "code": "DhhkcnaSCCv",
       "views": "",
@@ -428,6 +434,11 @@
   ],
   "brands": [
     {
+      "name": "Ocean Bloom Books",
+      "link": "https://www.instagram.com/oceanbloombooks/",
+      "logo": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/logo-ocean-bloom-books-my8ba5zh.jpg"
+    },
+    {
       "name": "Legend of Toys",
       "link": "https://www.instagram.com/legendoftoys/",
       "logo": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/logo-legend-of-toys-my8bb438.jpg"
@@ -518,11 +529,6 @@
       "name": "Memorra",
       "link": "",
       "logo": ""
-    },
-    {
-      "name": "Ocean Bloom Books",
-      "link": "https://www.instagram.com/oceanbloombooks/",
-      "logo": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/logo-ocean-bloom-books-my8ba5zh.jpg"
     },
     {
       "name": "Foundation Gift",
