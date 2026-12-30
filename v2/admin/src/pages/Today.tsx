@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { media, useGet } from "../api";
-import { Card, ConceptPill, Loading, Page, StagePill, fmtDay, rupees, KIND } from "../ui/ui";
+import { TYPE, Card, ConceptPill, Loading, Page, StagePill, fmtDay, rupees, KIND } from "../ui/ui";
 import type { Concept, DealListItem, Earning } from "../types";
 
 export const ConceptRow = ({ c, date }: { c: Concept; date?: "post" | "shoot" }) => (
@@ -12,7 +12,7 @@ export const ConceptRow = ({ c, date }: { c: Concept; date?: "post" | "shoot" })
 export const DealRow = ({ d }: { d: DealListItem }) => (
   <Link to={`/deals/${d.id}`} className="item">
     <span className="row" style={{ flexWrap: "nowrap", minWidth: 0 }}>{d.logo ? <img className="logo-s" src={media(d.logo)} alt="" /> : <span className="logo-s" />}
-      <span><span className="main-t">{d.brand}</span> <span className="sub">· {d.package || d.type}{d.fee ? ` · ${rupees(d.fee)}` : ""}{d.agency ? ` · via ${d.agency}` : ""}</span><br /><span className="sub">{d.next_date ? `next: ${fmtDay(d.next_date)}` : `updated ${fmtDay(d.updated_at)}`}</span></span></span>
+      <span><span className="main-t">{d.brand}</span> <span className={`pill t-${d.type}`}>{TYPE[d.type] || d.type}</span> <span className="sub">{d.package ? `· ${d.package}` : ""}{d.fee ? ` · ${rupees(d.fee)}` : /barter/i.test(d.package || "") ? "" : " · barter"}{d.agency ? ` · via ${d.agency}` : ""}</span><br /><span className="sub">{d.next_date ? `next: ${fmtDay(d.next_date)}` : `updated ${fmtDay(d.updated_at)}`}</span></span></span>
     <StagePill st={d.stage} />
   </Link>);
 

@@ -141,3 +141,10 @@ a.item:hover { border-color: var(--accent); }
 .brand-tile { justify-items: center; text-align: center; padding: 16px 10px; } .brand-tile .tile-tags { justify-content: center; } .brand-tile .tile-sub { max-width: 100%; }
 .brand-logo { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; background: var(--field); border: 1px solid var(--line); }
 .brand-logo.none { display: grid; place-items: center; font: 700 28px Fraunces, Georgia, serif; color: var(--muted); }
+
+/* deal types: one colour each, on rows and filters */
+.pill.t-collab { background: #fde8e4; color: #a33a2f; } .pill.t-ugc { background: #e6effc; color: #2b5797; } .pill.t-pr { background: #fff3cd; color: #8a6100; }
+.pill.t-campaign { background: #ece6fb; color: #5b3fa6; } .pill.t-shoutout { background: #e3f4ea; color: #1f7a4c; }
+.chips-row { gap: 6px; margin: -4px 0 10px; flex-wrap: wrap; }
+.chip-f { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 4px 12px; font-size: 13px; cursor: pointer; }
+.chip-f.on { border-color: var(--ink); background: var(--ink); color: #fff; } .chip-f.on .muted { color: #e9ddd5; }

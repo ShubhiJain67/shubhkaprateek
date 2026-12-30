@@ -14,11 +14,17 @@ const TABS: [string, string, (d: DealListItem) => boolean][] = [
 
 export function Deals() {
   const { data, error } = useGet<DealListItem[]>("/views/deals");
-  const [sp, setSp] = useSearchParams(); const tab = sp.get("tab") || "active"; const [q, setQ] = useState("");
+  const [sp, setSp] = useSearchParams(); const tab = sp.get("tab") || "active", type = sp.get("type") || ""; const [q, setQ] = useState("");
   if (!data) return <Loading error={error} />;
-  const f = TABS.find(t => t[0] === tab)![2], list = data.filter(f).filter(d => !q || d.brand.toLowerCase().includes(q.toLowerCase()));
+  const set = (k: string, v: string) => { const n = new URLSearchParams(sp); v ? n.set(k, v) : n.delete(k); setSp(n); };
+  const ofType = (d: DealListItem) => !type || d.type === type;
+  const f = TABS.find(t => t[0] === tab)![2], list = data.filter(f).filter(ofType).filter(d => !q || d.brand.toLowerCase().includes(q.toLowerCase()));
+  const inTab = data.filter(f);
   return <Page title="Deals" actions={<><input placeholder="Search brands…" value={q} onChange={e => setQ(e.target.value)} style={{ width: 200 }} /><Link to="/deals/new" className="btn main">+ New deal</Link></>}>
-    <div className="tabs">{TABS.map(([k, label, fn]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setSp({ tab: k })}>{label} <span className="muted small">{data.filter(fn).length}</span></button>)}</div>
+    <div className="tabs">{TABS.map(([k, label, fn]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => set("tab", k)}>{label} <span className="muted small">{data.filter(fn).filter(ofType).length}</span></button>)}</div>
+    <div className="row chips-row"><span className="muted small">Type:</span>
+      <button className={`chip-f${!type ? " on" : ""}`} onClick={() => set("type", "")}>All <span className="muted small">{inTab.length}</span></button>
+      {Object.entries(TYPE).map(([k, label]) => <button key={k} className={`chip-f t-${k}${type === k ? " on" : ""}`} onClick={() => set("type", type === k ? "" : k)}>{label} <span className="muted small">{inTab.filter(d => d.type === k).length}</span></button>)}</div>
     <div className="list">{list.length ? list.map(d => <DealRow key={d.id} d={d} />) : <Empty>Nothing here.</Empty>}</div>
   </Page>;
 }
