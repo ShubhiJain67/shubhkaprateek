@@ -548,12 +548,12 @@
     {
       "name": "Odd Giraffe",
       "link": "https://www.instagram.com/odd.giraffe/",
-      "logo": null
+      "logo": "/media/logo-odd-giraffe-mya2abpr-8d939fbd.jpg"
     },
     {
       "name": "Introducing india",
       "link": "https://www.instagram.com/introducingindiaco/",
-      "logo": null
+      "logo": "/media/logo-introducing-india-mya2aud3-7c4e3e08.jpg"
     }
   ],
   "current": [
@@ -570,7 +570,7 @@
     {
       "name": "Memorra",
       "link": "https://www.instagram.com/memorra.co/",
-      "logo": null
+      "logo": "/media/logo-memorra-mya2at1v-7bb0616f.jpg"
     }
   ],
   "covers": {}
