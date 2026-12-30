@@ -44,17 +44,17 @@ async function paymentState(db: Db, invs: (InvoiceRow & { payable: number })[]) 
   return out;
 }
 
-interface Party { name: string; legal_name: string | null; address: string | null; gstin: string | null; billing_email: string | null }
+interface Party { name: string; legal_name: string | null; address: string | null; gstin: string | null; billing_email: string | null; email: string | null }
 async function partyOf(db: Db, i: Pick<InvoiceRow, "bill_to_type" | "brand_id" | "agency_id">) {
-  if (i.bill_to_type === "agency" && i.agency_id) return db.first<Party>("SELECT name, legal_name, address, gstin, billing_email FROM agencies WHERE id = ?", i.agency_id);
-  if (i.bill_to_type === "brand" && i.brand_id) return db.first<Party>("SELECT name, legal_name, address, gstin, billing_email FROM brands WHERE id = ?", i.brand_id);
+  if (i.bill_to_type === "agency" && i.agency_id) return db.first<Party>("SELECT name, legal_name, address, gstin, billing_email, email FROM agencies WHERE id = ?", i.agency_id);
+  if (i.bill_to_type === "brand" && i.brand_id) return db.first<Party>("SELECT name, legal_name, address, gstin, billing_email, email FROM brands WHERE id = ?", i.brand_id);
   return null;
 }
 /** a draft shows the brand's / agency's saved billing details wherever the draft itself leaves them empty (issued invoices keep what they had) */
 function withParty(i: InvoiceRow, p: Party | null): InvoiceRow {
   if (i.status !== "draft" || !p) return i;
   return { ...i, bill_to_name: p.legal_name && i.bill_to_name === p.name ? p.legal_name : i.bill_to_name,
-    bill_to_address: i.bill_to_address || p.address, bill_to_gstin: i.bill_to_gstin || p.gstin, bill_to_email: i.bill_to_email || p.billing_email };
+    bill_to_address: i.bill_to_address || p.address, bill_to_gstin: i.bill_to_gstin || p.gstin, bill_to_email: i.bill_to_email || p.billing_email || p.email };
 }
 
 export interface Missing { what: string; where: "me" | "party" | "invoice"; required: boolean }
@@ -110,7 +110,8 @@ export async function draftFromDeal(db: Db, dealId: number) {
   const what = dl.map(x => x.kind === "other" ? x.label : `${x.qty} ${KIND_WORD[x.kind]?.[x.qty === 1 ? 0 : 1] ?? x.kind}`).filter(Boolean).join(" + ");
   const links = await db.all<{ url: string }>("SELECT r.url FROM reels r JOIN concepts c ON c.id = r.concept_id WHERE c.deal_id = ? ORDER BY r.posted_at", dealId);
   const t = today();
-  return { deal_id: dealId, ...who, bill_to_attn: poc?.name ?? last?.bill_to_attn ?? null, bill_to_address: null, bill_to_gstin: null, bill_to_email: poc?.email ?? null, issue_date: t, due_date: d.payment_due && d.payment_due >= t ? d.payment_due : addDays(t, 15), tds_pct: null,
+  const terms = (await db.first<{ payment_days: number | null }>(`SELECT payment_days FROM ${agency ? "agencies" : "brands"} WHERE id = ?`, agency ? agency.id : d.brand_id))?.payment_days;
+  return { deal_id: dealId, ...who, bill_to_attn: poc?.name ?? last?.bill_to_attn ?? null, bill_to_address: null, bill_to_gstin: null, bill_to_email: poc?.email ?? null, issue_date: t, due_date: d.payment_due && d.payment_due >= t ? d.payment_due : addDays(t, terms ?? 15), tds_pct: null,
     notes: links.length ? `Content delivered:\n${links.map(l => l.url).join("\n")}` : null,
     lines: [{ description: `${d.package || TYPE_WORD[d.type]} for ${brand}${what ? ` — ${what}` : ""}`, qty: 1, rate: d.fee ?? 0 }] };
 }

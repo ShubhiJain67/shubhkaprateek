@@ -57,7 +57,7 @@ export function InvoicePage() {
       {i.status === "draft" && <Checklist i={i} />}
       {i.status === "draft" ? <InvoiceForm key={JSON.stringify([i.bill_to_name, i.bill_to_address, i.bill_to_email, i.bill_to_gstin])} i={i} /> : <Card title="Invoice">
         <KV rows={[["Billed to", [i.bill_to_name, i.bill_to_attn && "Attn: " + i.bill_to_attn, i.bill_to_address, i.bill_to_gstin && "GSTIN: " + i.bill_to_gstin, i.bill_to_email].filter(Boolean).join("\n")],
-          ["Date", fmtDay(i.issue_date, true)], ["Due by", i.due_date && fmtDay(i.due_date, true)], ["Notes", i.notes], ["Cancelled because", i.cancel_reason]]} />
+          ["Billed on", fmtDay(i.issue_date, true)], ["Due date", i.due_date && fmtDay(i.due_date, true)], ["Notes", i.notes], ["Cancelled because", i.cancel_reason]]} />
         <Lines i={i} /></Card>}
     </div><div className="stack"><Card title="Money">
       <KV rows={[["Subtotal", rupees(i.subtotal)], ["TDS", i.tds ? `− ${rupees(i.tds)} (${i.tds_pct}%)` : ""], ["Payable", <b>{rupees(i.payable)}</b>], ["Received", i.status === "issued" ? rupees(i.received) : ""]]} />
@@ -96,7 +96,8 @@ function InvoiceForm({ i }: { i: Invoice }) {
         <label className="f">Bill to<input {...f("bill_to_name")} required /></label><label className="f">Attn (person)<input {...f("bill_to_attn")} /></label>
         <label className="f">Their address<small>comes from the brand page — or type it here</small><textarea rows={2} {...f("bill_to_address")} /></label><label className="f">Their GSTIN<small>if they gave one</small><input {...f("bill_to_gstin")} /></label>
         <label className="f">Their email<input {...f("bill_to_email")} type="email" /></label><label className="f">TDS %<small>only if they say they'll deduct (usually 10)</small><input {...f("tds_pct")} inputMode="decimal" placeholder="none" /></label>
-        <label className="f">Invoice date<input type="date" {...f("issue_date")} required /></label><label className="f">Due by<input type="date" {...f("due_date")} /></label>
+        <label className="f">Billed on<small>the due date moves with it</small><input type="date" value={d.issue_date} required onChange={e => { const nv = e.target.value, shift = d.issue_date && nv ? (Date.parse(nv) - Date.parse(d.issue_date)) / 864e5 : 0;
+          setD({ ...d, issue_date: nv, due_date: d.due_date && shift ? new Date(Date.parse(d.due_date) + shift * 864e5).toISOString().slice(0, 10) : d.due_date }); }} /></label><label className="f">Due date<input type="date" {...f("due_date")} /></label>
       </div>
       <div><h3>Lines</h3><div className="list">{d.lines.map((l: any, k: number) => <div key={k} className="rowedit" style={{ gridTemplateColumns: "5fr 1fr 2fr 2fr auto" }}>
         <input placeholder="What for" value={l.description} onChange={e => line(k, { description: e.target.value })} /><input placeholder="Qty" inputMode="decimal" value={l.qty} onChange={e => line(k, { qty: e.target.value })} />

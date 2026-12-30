@@ -5,7 +5,7 @@ import { Db, now } from "../lib/db.ts";
 import { AppError, body, idParam, notFound, opt, zText } from "../lib/http.ts";
 import { dropMedia, logEvent, mediaUrl, putMedia, saveImageFromUrl } from "../lib/core.ts";
 
-export interface AgencyRow { id: number; name: string; website: string | null; instagram: string | null; notes: string | null; legal_name: string | null; address: string | null; gstin: string | null; billing_email: string | null; logo_key: string | null; created_at: string; updated_at: string }
+export interface AgencyRow { id: number; name: string; website: string | null; instagram: string | null; notes: string | null; legal_name: string | null; address: string | null; gstin: string | null; billing_email: string | null; phone: string | null; email: string | null; payment_days: number | null; logo_key: string | null; created_at: string; updated_at: string }
 export interface PocRow { id: number; brand_id: number | null; agency_id: number | null; name: string; role: string | null; phone: string | null; email: string | null; instagram: string | null; notes: string | null; created_at: string; updated_at: string }
 
 const shape = <T extends { logo_key: string | null }>(a: T) => ({ ...a, logo: mediaUrl(a.logo_key) });
@@ -13,7 +13,8 @@ export async function getAgency(db: Db, id: number) { const a = await db.first<A
 export const pocsOf = (db: Db, where: string, ...args: unknown[]) => db.all<PocRow>(`SELECT * FROM pocs WHERE ${where} ORDER BY name COLLATE NOCASE`, ...args);
 
 const AgencyIn = z.object({ name: zText(80).min(1), website: opt(zText(500)), instagram: opt(zText(200)), notes: opt(zText(4000)),
-  legal_name: opt(zText(200)), address: opt(zText(1000)), gstin: opt(zText(20)), billing_email: opt(zText(120)) });
+  legal_name: opt(zText(200)), address: opt(zText(1000)), gstin: opt(zText(20)), billing_email: opt(zText(120)),
+  phone: opt(zText(40)), email: opt(zText(120)), payment_days: opt(z.number().int().min(0).max(365)) });
 const igHandle = z.string().trim().max(200).transform(v => { const h = v.replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/^@/, "").split(/[/?#]/)[0]; return h ? "@" + h : null; }).nullable().optional();
 const PocIn = z.object({ name: zText(80).min(1), role: opt(zText(80)), phone: opt(zText(40)), email: opt(zText(120)), instagram: igHandle, notes: opt(zText(2000)) });
 

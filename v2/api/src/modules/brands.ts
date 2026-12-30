@@ -9,7 +9,7 @@ export interface BrandRow {
   id: number; slug: string; name: string; number: string | null; instagram: string | null; website: string | null; ad_library: string | null;
   landing_url: string | null; go_code: string | null; logo_key: string | null; followers: number | null;
   coupon_code: string | null; coupon_offer: string | null; coupon_until: string | null; notes: string | null;
-  legal_name: string | null; address: string | null; gstin: string | null; billing_email: string | null; created_at: string; updated_at: string;
+  legal_name: string | null; address: string | null; gstin: string | null; billing_email: string | null; phone: string | null; email: string | null; payment_days: number | null; created_at: string; updated_at: string;
 }
 
 export const igUrl = (v?: string | null) => { const h = String(v || "").trim().replace(/^@/, "").replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").split(/[/?#]/)[0]; return h ? `https://www.instagram.com/${h}/` : null; };
@@ -38,6 +38,7 @@ const BrandIn = z.object({
   go_code: opt(z.string().regex(/^[a-z0-9-]{1,40}$/, "lowercase letters, numbers, dashes")), followers: opt(z.number().int().min(0)),
   coupon_code: opt(z.string().trim().max(40).transform(v => v.replace(/\s+/g, "").toUpperCase())), coupon_offer: opt(zText(80)), coupon_until: opt(zDay), notes: opt(zText(4000)),
   legal_name: opt(zText(200)), address: opt(zText(1000)), gstin: opt(zText(20)), billing_email: opt(zText(120)),   // billing details (invoices)
+  phone: opt(zText(40)), email: opt(zText(120)), payment_days: opt(z.number().int().min(0).max(365)),   // company mobile / email; invoices due N days after billing
 });
 
 export const brands = router()

@@ -34,7 +34,7 @@ export function AgencyPage() {
     <div className="cols"><div className="stack">
       <Card title="Agency" right={!edit && <button onClick={() => setEdit(true)}>✏️ Edit</button>}>
         {edit ? <AgencyForm a={a} onDone={() => setEdit(false)} /> : <KV rows={[["Website", a.website && <Ext href={a.website} />], ["Instagram", a.instagram], ["Notes", a.notes],
-          ["🧾 Billing name", a.legal_name], ["🧾 Billing address", a.address], ["🧾 GSTIN", a.gstin], ["🧾 Billing email", a.billing_email]]} />}
+          ["📞 Company mobile", a.phone && <a href={`tel:${a.phone.replace(/\s+/g, "")}`}>{a.phone}</a>], ["✉️ Company email", a.email && <a href={`mailto:${a.email}`}>{a.email}</a>], ["🧾 Billing name", a.legal_name], ["🧾 Billing address", a.address], ["🧾 GSTIN", a.gstin], ["🧾 Billing email", a.billing_email], ["🧾 Invoices due", a.payment_days != null ? `${a.payment_days} days after the billed-on date` : ""]]} />}
         {edit && <div className="row"><Act className="danger" confirm={`Delete ${a.name}? Its people go too.`} run={async () => { await api("DELETE", `/agencies/${a.id}`); nav("/agencies"); }}>Delete agency</Act></div>}
       </Card>
       <PocsCard owner={{ agency_id: a.id }} pocs={v.pocs} title="People at the agency" />
@@ -47,15 +47,17 @@ export function AgencyPage() {
 }
 
 function AgencyForm({ a, onDone }: { a: Agency; onDone: () => void }) {
-  const [v, setV] = useState({ name: a.name, website: a.website || "", instagram: a.instagram || "", notes: a.notes || "", legal_name: a.legal_name || "", address: a.address || "", gstin: a.gstin || "", billing_email: a.billing_email || "" }); const toast = useToast();
+  const [v, setV] = useState({ name: a.name, website: a.website || "", instagram: a.instagram || "", notes: a.notes || "", legal_name: a.legal_name || "", address: a.address || "", gstin: a.gstin || "", billing_email: a.billing_email || "", phone: a.phone || "", email: a.email || "", payment_days: String(a.payment_days ?? "") }); const toast = useToast();
   const f = (k: keyof typeof v) => ({ value: v[k], onChange: (e: any) => setV({ ...v, [k]: e.target.value }) });
-  return <form className="stack" onSubmit={async e => { e.preventDefault(); try { await api("PATCH", `/agencies/${a.id}`, clean(v as any)); toast("Saved"); onDone(); } catch (x: any) { toast("⚠ " + x.message); } }}>
+  return <form className="stack" onSubmit={async e => { e.preventDefault(); try { await api("PATCH", `/agencies/${a.id}`, clean(v as any, ["payment_days"])); toast("Saved"); onDone(); } catch (x: any) { toast("⚠ " + x.message); } }}>
     <div className="grid2"><label className="f">Name<input {...f("name")} required /></label><label className="f">Website<input {...f("website")} /></label>
-      <label className="f">Instagram<input {...f("instagram")} placeholder="@agency" /></label></div>
+      <label className="f">Instagram<input {...f("instagram")} placeholder="@agency" /></label>
+      <label className="f">📞 Company mobile<input {...f("phone")} inputMode="tel" /></label><label className="f">✉️ Company email<input {...f("email")} type="email" /></label></div>
     <label className="f">Notes<textarea rows={2} {...f("notes")} placeholder="e.g. usually pays 30 days after posting" /></label>
     <h3 style={{ margin: "6px 0 0" }}>🧾 Billing details <span className="muted small">(for invoices when they pay you)</span></h3>
     <div className="grid2"><label className="f">Company name for invoices<input {...f("legal_name")} /></label><label className="f">GSTIN<input {...f("gstin")} /></label>
-      <label className="f">Billing address<textarea rows={3} {...f("address")} /></label><label className="f">Billing / accounts email<input {...f("billing_email")} type="email" /></label></div>
+      <label className="f">Billing address<textarea rows={3} {...f("address")} /></label><label className="f">Billing / accounts email<input {...f("billing_email")} type="email" /></label>
+      <label className="f">Invoices due after (days)<small>due date = billed-on date + this · empty = 15</small><input {...f("payment_days")} inputMode="numeric" placeholder="15" /></label></div>
     <div className="row"><button className="main">Save</button><button type="button" onClick={onDone}>Cancel</button>
       <label className="btn">🖼 {a.logo ? "Change logo" : "Upload logo"}<input type="file" accept="image/*" hidden onChange={async e => { const fl = e.target.files?.[0]; if (!fl) return; try { await api("POST", `/agencies/${a.id}/logo`, { data: await fileToData(fl, { maxSide: 400 }) }); toast("Logo saved"); } catch (x: any) { toast("⚠ " + x.message); } }} /></label>
       {a.logo && <button type="button" onClick={async () => { await api("POST", `/agencies/${a.id}/logo`, { remove: true }); toast("Logo removed"); }}>Remove logo</button>}</div>

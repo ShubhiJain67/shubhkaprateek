@@ -71,7 +71,7 @@ td{padding:12px 8px;border-bottom:1px solid var(--line);vertical-align:top}
       <div><div class="brand">ShubhKa<span>Prateek</span></div>
         <div class="from"><b style="color:var(--ink)">${esc(me.name)}</b>${me.address ? "\n" + esc(me.address) : ""}${me.email ? "\n" + esc(me.email) : ""}${me.phone ? "\n" + esc(me.phone) : ""}${me.pan ? "\nPAN: " + esc(me.pan) : ""}${me.gstin ? "\nGSTIN: " + esc(me.gstin) : ""}</div></div>
       <div class="title"><h1>INVOICE</h1><div class="meta">
-        <div><span>Invoice no.</span><b>${esc(v.number)}</b></div><div><span>Date</span><b>${day(v.issue_date)}</b></div>${v.due_date ? `<div><span>Due by</span><b>${day(v.due_date)}</b></div>` : ""}</div></div>
+        <div><span>Invoice no.</span><b>${esc(v.number)}</b></div><div><span>Billed on</span><b>${day(v.issue_date)}</b></div>${v.due_date ? `<div><span>Due date</span><b>${day(v.due_date)}</b></div>` : ""}</div></div>
     </div>
     <div class="parties">
       <div class="box"><small>Billed to</small><b>${esc(to.name)}</b>${to.attn ? `<p>Attn: ${esc(to.attn)}</p>` : ""}${to.address ? `<p>${esc(to.address)}</p>` : ""}${to.gstin ? `<p>GSTIN: ${esc(to.gstin)}</p>` : ""}${to.email ? `<p>${esc(to.email)}</p>` : ""}</div>
