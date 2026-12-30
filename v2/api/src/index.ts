@@ -30,7 +30,7 @@ app.use("*", async (c, next) => {
   const h = (c.req.header("X-Actor") || "").toLowerCase(), pub = !c.req.path.startsWith("/api/");
   c.set("db", new Db(c.env.DB, pub ? "website" : h === "claude" ? "claude" : h === "job" ? "job" : "you")); await next();
 });
-app.use("*", cors({ origin: o => o, allowHeaders: ["Content-Type", "X-Passcode"], allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"], maxAge: 86400 }));
+app.use("*", cors({ origin: o => o, allowHeaders: ["Content-Type", "X-Passcode", "X-Actor"], allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"], maxAge: 86400 }));
 
 app.onError((e, c) => {
   if (e instanceof AppError) return c.json({ error: e.message }, e.status);
