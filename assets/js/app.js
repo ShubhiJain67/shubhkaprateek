@@ -40,6 +40,7 @@
   }
   // brands with a tracked link (set in the dashboard) → "Visit <brand>" on their product pages, through /go/<code>
   const brandGo = new Map((raw.brands || []).filter(b => b && b.go).map(b => [String(b.name).trim().toLowerCase(), b.go]));
+  const brandCoupon = new Map((raw.brands || []).filter(b => b && b.coupon && b.coupon.code).map(b => [String(b.name).trim().toLowerCase(), b.coupon]));
   // Join reels → products by id, so the rest of the app sees full product objects
   const catalogue = new Map((raw.products || []).map(p => [p.id, p]));
   const used = new Set();
@@ -135,6 +136,24 @@
   const buyBtn = p => p.link
     ? `<a class="buy" href="${esc(p.link)}" target="_blank" rel="noopener sponsored">Buy${storeOf(p.link) ? " on " + esc(storeOf(p.link)) : ""} →</a>`
     : `<span class="soon">Link coming soon</span>`;
+  // ---- Discount codes: the product's own code, else its brand's — hidden once past its "until" date ----
+  const todayIST = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+  const liveCoupon = c => c && c.code && (!c.until || c.until >= todayIST()) ? c : null;
+  const couponOf = p => p ? liveCoupon(p.coupon) || liveCoupon(brandCoupon.get(String(p.brand || "").trim().toLowerCase())) : null;
+  const offerOf = c => c.offer || "Extra discount";
+  // loud strip: "10% OFF · code SKP10 · TAP TO COPY" (big = the product page)
+  const couponStrip = (p, big) => { const c = couponOf(p); if (!c) return "";
+    return `<button type="button" class="coupon${big ? " big" : ""}" data-coupon="${esc(c.code)}" data-pid="${esc(p.id ?? "")}">
+      <span class="cp-off">🏷️ ${esc(offerOf(c))}</span><span class="cp-code">Code <b>${esc(c.code)}</b></span><span class="cp-tap">Tap to copy</span></button>`; };
+  // "More from <brand> →" — on every product whose brand has other products here
+  const bkey = b => String(b || "").trim().toLowerCase();
+  let brandCountCache = null; const brandCount = b => { if (!brandCountCache) { brandCountCache = new Map(); for (const p of pmap.values()) if (p.brand) brandCountCache.set(bkey(p.brand), (brandCountCache.get(bkey(p.brand)) || 0) + 1); } return brandCountCache.get(bkey(b)) || 0; };
+  const moreBrand = (p, cls = "more-brand") => p && p.brand && brandCount(p.brand) > 1 && bkey(p.brand) !== bkey(brandSel) ? `<a class="${cls}" href="/?b=${encodeURIComponent(p.brand)}" data-brandsel="${esc(p.brand)}">See more from ${esc(p.brand)} →</a>` : "";
+  const couponRibbon = p => { const c = couponOf(p); return c ? `<span class="cp-ribbon">${esc(offerOf(c))}</span>` : ""; };
+  let toastT; const siteToast = msg => { let t = $("site-toast"); if (!t) { t = document.createElement("div"); t.id = "site-toast"; t.className = "site-toast"; t.setAttribute("role", "status"); document.body.appendChild(t); }
+    t.textContent = msg; t.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), 2600); };
+  const copyCode = code => { try { navigator.clipboard.writeText(code); } catch {} try { const i = document.createElement("textarea"); i.value = code; i.style.position = "fixed"; i.style.opacity = "0"; document.body.appendChild(i); i.select(); document.execCommand("copy"); i.remove(); } catch {} };
+
   // ---- Variations: "variants": [{ "name": "Red", "link": "...", "image": "..." }] ----
   // The selected variation: { name, link, image }
   const variantOf = (p, i) => (p.variants || [])[i] || {};
@@ -190,6 +209,7 @@
       const where = buy.closest(".feat-tile") ? "featured" : buy.closest(".nf-row") ? "newly discovered" : buy.closest(".pd-grid") ? "product page" : buy.closest(".item") ? "reel list" : buy.closest("#view-reel") ? "reel page" : "products";
       track("buy", { product: p ? p.name : "?", id: p && p.id != null ? p.id : "?", store: storeOf(buy.href), where });
       if (p && p.id != null) hit(where === "product page" ? "buy_page" : "buy", "p:" + p.id);   // product page vs anywhere else
+      const cp = couponOf(p); if (cp) { copyCode(cp.code); siteToast(`🏷️ Code ${cp.code} copied — paste it at checkout`); }
       return;
     }
     if (e.target.closest("#ask-dm")) track("ask-instagram");
@@ -206,6 +226,7 @@
   const params = new URLSearchParams(location.search);
   let view = params.get("view") === "reels" ? "reels" : "products";
   let active = params.get("c") || "all";
+  let brandSel = params.get("b") || "";   // "More from <brand>": only that brand's products
   if (active !== "all" && !catById[active]) active = "all";
   $("q").value = params.get("q") || "";
   let shown = 0, filtered = [];
@@ -257,6 +278,7 @@
         <span class="cat">${catsOf(p).map(c => esc(catOf(c).name)).join(" · ")}</span>
         <h3 class="feat-name"><a href="/product/${id}" data-product="${id}">${esc(p.name)}</a></h3>
         ${variantPills(p)}
+        ${couponStrip(p)}
         <div class="feat-actions"><span class="vbuy">${buyBtn(v)}</span>
           ${latest ? `<a class="feat-reel" href="${esc(latest)}" target="_blank" rel="noopener">▶ Watch reel</a>` : ""}</div>
       </div>
@@ -282,6 +304,15 @@
   }
 
   // ---------- Landing page: "Find the reel you saw" (latest reels) + "Shop by category" tiles ----------
+  // "🏷️ Exclusive codes": every product that has a live discount code, on the landing page
+  function renderDeals() {
+    const box = $("deals"); if (!box) return;
+    const list = [...pmap.values()].filter(p => p.id != null && couponOf(p)).sort((a, b) => +b.id - +a.id).slice(0, 12);
+    if (!list.length) return;
+    box.innerHTML = `<div class="nf-head"><span class="feat-label deal-label">🏷️ Exclusive codes for you</span><span class="nf-hint">Swipe →</span></div>
+      <div class="nf-row">${list.map(productCard).join("")}</div>`;
+    box.dataset.ready = "1"; watchMedia(box);
+  }
   function renderReelRow() {
     const box = $("reelrow"); if (!box) return;
     const list = reels.slice(0, 10).map(r => ({ r, c: (permalink(r.reel).split("/")[4] || "") })).filter(x => x.c);
@@ -326,11 +357,14 @@
     return `<div class="card" data-key="${esc(keyOf(p))}">
       <div class="media"${pid ? ` data-product="${pid}" role="link" tabindex="0" aria-label="${esc(p.name)}"` : ""}><span class="vimg">${imgOr(v, esc(c.emoji))}</span>
         ${latestUrl ? `<a class="badge" href="${esc(latestUrl)}" target="_blank" rel="noopener">▶ Watch reel</a>` : ""}
+        ${couponRibbon(p)}
       </div>
       <div class="body">
         <span class="cat">${pcs.map(x => esc(x.name)).join(" · ")}</span>
         <p class="name">${pid ? `<a href="/product/${pid}" data-product="${pid}">${esc(p.name)}</a>` : esc(p.name)}</p>
+        ${moreBrand(p)}
         ${variantPills(p)}
+        ${couponStrip(p)}
         <div class="foot"><span class="vbuy">${buyBtn(v)}</span></div>
       </div>
     </div>`;
@@ -350,7 +384,7 @@
         <span class="thumb vimg">${imgOr(v, esc(catOf(catsOf(p)[0]).emoji), 120)}</span>
         <div class="item-info">
           <p class="item-name">${p.id != null ? `<a href="/product/${esc(p.id)}" data-product="${esc(p.id)}">${esc(p.name)}</a>` : esc(p.name)}</p>
-          ${variantPills(p)}
+          ${variantPills(p)}${couponStrip(p)}
         </div>
         <span class="vbuy">${shortBuy(v)}</span>
       </li>`;
@@ -491,18 +525,20 @@
       filtered = searched.filter(r => active === "all" || r.products.some(p => inCat(p, active)));
     } else {
       searched = products.filter(p => code ? p.reels.some(id => codeById[id] === code) : (!words.length || matches(productText(p))));
-      filtered = searched.filter(p => active === "all" || inCat(p, active));
+      filtered = searched.filter(p => (active === "all" || inCat(p, active)) && (!brandSel || bkey(p.brand) === bkey(brandSel)));
     }
+    const bb = $("brandbar"); if (bb) { bb.hidden = !brandSel || view === "reels"; if (brandSel) bb.innerHTML = `<span>Showing everything from <b>${esc(brandSel)}</b></span><button type="button" data-brandclear>✕ Clear</button>`; }
     // featured tile only on the plain landing page (not while searching or filtering)
-    $("featured").hidden = !$("featured").dataset.ready || !!raw || active !== "all";
-    if ($("newfound")) $("newfound").hidden = !$("newfound").dataset.ready || !!raw || active !== "all" || view === "reels";
+    $("featured").hidden = !$("featured").dataset.ready || !!raw || active !== "all" || !!brandSel;
+    if ($("newfound")) $("newfound").hidden = !$("newfound").dataset.ready || !!raw || active !== "all" || view === "reels" || !!brandSel;
     // the landing blocks (latest reels + category tiles) only on the plain landing page
-    for (const id of ["reelrow", "catgrid"]) if ($(id)) $(id).hidden = !$(id).dataset.ready || !!raw || active !== "all" || view === "reels";
+    for (const id of ["reelrow", "catgrid", "deals"]) if ($(id)) $(id).hidden = !$(id).dataset.ready || !!raw || active !== "all" || view === "reels" || !!brandSel;
     renderChips();
     draw();
     const u = new URLSearchParams();
     if (view !== "products") u.set("view", view);
     if (active !== "all") u.set("c", active);
+    if (brandSel) u.set("b", brandSel);
     if (raw) u.set("q", raw);
     history.replaceState(null, "", "/" + (u.toString() ? "?" + u : ""));
   }
@@ -516,7 +552,7 @@
 
   document.querySelector(".seg").addEventListener("click", e => {
     const t = e.target.closest(".tab"); if (!t || t.dataset.view === view) return;
-    active = "all"; $("q").value = ""; setView(t.dataset.view);
+    active = "all"; brandSel = ""; $("q").value = ""; setView(t.dataset.view);
   });
   $("subchips").addEventListener("click", e => {
     const b = e.target.closest(".sub-btn"); if (!b) return;
@@ -634,7 +670,7 @@
     if (tg) { toggleGroup(tg.closest(".drawer-group"), tg.getAttribute("aria-expanded") !== "true"); return; }
     const b = e.target.closest(".drawer-item"); if (!b || b.tagName === "A") { if (b) openMenu(false); return; }
     openMenu(false);
-    if (b.dataset.cat) { active = b.dataset.cat; $("q").value = ""; setView("products"); }
+    if (b.dataset.cat) { active = b.dataset.cat; brandSel = ""; $("q").value = ""; setView("products"); }
     else if (b.dataset.go === "ask") { goAsk(); return; }
     else { active = "all"; $("q").value = ""; setView(b.dataset.go); }
     document.querySelector(".toolbar").scrollIntoView({ behavior: "smooth" });
@@ -716,6 +752,7 @@
       if (!list.length) return;
       list.forEach(o => used.add(o)); rails.push({ title, list });
     };
+    if (p.brand) add("More from " + p.brand, others.filter(o => bkey(o.brand) === bkey(p.brand)));
     characters.filter(c => norm(p.name).includes(c.key))
       .forEach(c => add("More in " + c.name, others.filter(o => norm(o.name).includes(c.key))));
     const own = catsOf(p);
@@ -754,6 +791,8 @@
           <span class="cat">${pcs.map(x => esc(x.name)).join(" · ")}</span>
           <h2 class="rp-title">${esc(p.name)}</h2>
           ${variantPills(p)}
+          ${moreBrand(p, "more-brand big")}
+          ${couponStrip(p, true)}
           <div class="pd-actions"><span class="vbuy">${buyBtn(v)}</span>
             <button class="rp-share" type="button" data-share>🔗 Copy link</button></div>
           ${inReels.length ? `<p class="rp-sub">Featured in ${inReels.length} reel${inReels.length === 1 ? "" : "s"}</p>` : ""}
@@ -823,11 +862,26 @@
 
   renderReelRow();
   renderCatGrid();
+  renderDeals();
+  document.addEventListener("click", e => {
+    const s = e.target.closest("[data-brandsel]");
+    if (s && !e.metaKey && !e.ctrlKey) { e.preventDefault(); e.stopPropagation(); brandSel = s.dataset.brandsel; active = "all"; $("q").value = "";
+      if (document.body.classList.contains("on-reel-page")) { closeReel(); history.pushState(null, "", "/"); }
+      setView("products"); track("more-from-brand", { brand: brandSel }); document.querySelector(".toolbar").scrollIntoView({ behavior: "smooth" }); return; }
+    if (e.target.closest("[data-brandclear]")) { brandSel = ""; apply(); }
+  }, true);
+  document.addEventListener("click", e => {
+    const b = e.target.closest("[data-coupon]"); if (!b) return;
+    e.preventDefault(); e.stopPropagation(); copyCode(b.dataset.coupon);
+    siteToast(`🏷️ Code ${b.dataset.coupon} copied — paste it at checkout`);
+    const tap = b.querySelector(".cp-tap"); if (tap) { tap.textContent = "Copied ✓"; setTimeout(() => tap.textContent = "Tap to copy", 2000); }
+    if (b.dataset.pid) hit("coupon", "p:" + b.dataset.pid); track("coupon-copy", { code: b.dataset.coupon, id: b.dataset.pid || "?" });
+  }, true);
   renderFeatured();
   renderNewfound();
   document.addEventListener("click", e => {
     const t = e.target.closest("[data-cg]");
-    if (t) { active = t.dataset.cg; $("q").value = ""; setView("products"); track("category-tile", { c: active }); document.querySelector(".toolbar").scrollIntoView({ behavior: "smooth" }); return; }
+    if (t) { active = t.dataset.cg; brandSel = ""; $("q").value = ""; setView("products"); track("category-tile", { c: active }); document.querySelector(".toolbar").scrollIntoView({ behavior: "smooth" }); return; }
     if (e.target.closest("[data-allreels]")) { active = "all"; $("q").value = ""; setView("reels"); document.querySelector(".toolbar").scrollIntoView({ behavior: "smooth" }); }
   });
   // Reel CTA links: shubhkaprateek.com/?from=<reel code> opens that reel's page and records which reel sent the

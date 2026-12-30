@@ -166,6 +166,30 @@ button { font: inherit; color: inherit; }
 
 /* ---------- Newly discovered (landing page): latest products, one swipeable row ---------- */
 .newfound { margin: 18px 0 4px; }
+/* discount codes — loud on purpose: a dashed "coupon" strip + a ribbon on the photo */
+.coupon { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; width: 100%; margin: 8px 0 2px; padding: 8px 10px; border: 2px dashed #e0a100; border-radius: 12px;
+  background: #fff4c9; color: #5c3d00; font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; animation: cpPulse 2.4s ease-in-out infinite; }
+.coupon .cp-off { font-weight: 800; color: #b3261e; text-transform: uppercase; letter-spacing: .02em; }
+.coupon .cp-code b { font-family: ui-monospace, Menlo, monospace; font-size: 13.5px; background: #fff; border-radius: 6px; padding: 1px 6px; color: #2b1f1a; }
+.coupon .cp-tap { margin-left: auto; font-size: 11px; font-weight: 800; text-transform: uppercase; color: #8a5a00; }
+.coupon:hover { background: #ffecaa; }
+.coupon.big { padding: 12px 14px; font-size: 15px; margin: 10px 0 12px; }
+.coupon.big .cp-code b { font-size: 17px; }
+.item .coupon { margin: 6px 0 0; padding: 5px 8px; font-size: 11.5px; }
+@keyframes cpPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(224,161,0,0); } 50% { box-shadow: 0 0 0 4px rgba(224,161,0,.22); } }
+@media (prefers-reduced-motion: reduce) { .coupon { animation: none; } }
+.cp-ribbon { position: absolute; bottom: 10px; left: 0; z-index: 2; padding: 4px 12px 4px 10px; background: #d9342b; color: #fff; font-size: 11px; font-weight: 800; text-transform: uppercase;
+  border-radius: 0 8px 8px 0; box-shadow: 0 2px 6px rgba(0,0,0,.2); max-width: 85%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.deal-label { background: #fff4c9 !important; color: #8a5a00 !important; }
+.site-toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); opacity: 0; z-index: 100; padding: 12px 16px; border-radius: 12px; background: #2b1f1a; color: #fff;
+  font-weight: 700; font-size: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.25); transition: .25s; pointer-events: none; max-width: 92vw; text-align: center; }
+.site-toast.on { opacity: 1; transform: translate(-50%, 0); }
+/* "See more from <brand>" */
+.more-brand { display: inline-block; margin: 2px 0 4px; font-size: 12px; font-weight: 700; color: var(--pink); text-decoration: none; }
+.more-brand:hover { text-decoration: underline; }
+.more-brand.big { font-size: 14px; margin: 4px 0 6px; }
+.brandbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0; padding: 10px 14px; border-radius: 12px; background: var(--field); font-size: 14px; }
+.brandbar button { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 /* landing: latest reels row + category tiles */
 .reelrow, .catgrid { margin: 16px 0 4px; }
 .lk { border: 0; background: none; padding: 0; font: inherit; font-size: 13px; font-weight: 700; color: var(--muted); cursor: pointer; }
@@ -433,7 +457,7 @@ footer { border-top: 1px solid var(--line); text-align: center; color: var(--mut
 }
 .look-title a { color: inherit; text-decoration: none; }
 .look-title a:hover { color: var(--pink); }
-body.on-reel-page .hero, body.on-reel-page .toolbar, body.on-reel-page #chips, body.on-reel-page #subchips, body.on-reel-page #featured, body.on-reel-page #newfound, body.on-reel-page #reelrow, body.on-reel-page #catgrid,
+body.on-reel-page .hero, body.on-reel-page .toolbar, body.on-reel-page #chips, body.on-reel-page #subchips, body.on-reel-page #featured, body.on-reel-page #newfound, body.on-reel-page #brandbar, body.on-reel-page #reelrow, body.on-reel-page #catgrid, body.on-reel-page #deals,
 body.on-reel-page #view-products, body.on-reel-page #view-reels, body.on-reel-page #empty,
 body.on-reel-page #sentinel { display: none !important; }
 .reel-page .badge { display: none; } /* already on the reel's own page */

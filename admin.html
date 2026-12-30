@@ -632,7 +632,7 @@
   // the product form (used inside an enquiry and on the Products page)
   function productForm(e) {
     const p = editing.id ? prod(editing.id) : null, v = (p && p.variants && p.variants[0]) || {};
-    const f = editing.form || { name: p ? p.name : "", brand: p ? p.brand || "" : (e ? e.brand : ""), link: v.link || (e ? (e.affiliate === "1" && (itemsOf(e).find(x => x.aff) || {}).aff) || e.product_link : "") || "", image: v.image || "", category: p ? [].concat(p.category || []) : [] };
+    const f = editing.form || { name: p ? p.name : "", brand: p ? p.brand || "" : (e ? e.brand : ""), link: v.link || (e ? (e.affiliate === "1" && (itemsOf(e).find(x => x.aff) || {}).aff) || e.product_link : "") || "", image: v.image || "", category: p ? [].concat(p.category || []) : [], coupon: (p && p.coupon) || {} };
     editing.form = f;
     return `<form id="pf" class="card" style="margin-top:12px;background:var(--bg)">
       <h2>${p ? "Edit " + esc(p.name) : "New product"}</h2>
@@ -647,6 +647,10 @@
           <label>Brand<input name="brand" list="brandlist" value="${esc(f.brand)}" placeholder="e.g. Deciwood"></label>
           ${p ? `<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="hidden" value="1" style="width:auto" ${(editing.form.hidden ?? !!p.hidden) ? "checked" : ""}> 🙈 Hidden from the website <span class="muted small" style="font-weight:500">(collab products stay hidden until their reel is live)</span></label>` : (e && !e.live_on && !e.reel_code ? `<p class="muted small" style="margin:0">🙈 This product stays off the website until the collab's reel goes live.</p>` : "")}
           <label>Photo link (optional)<input name="image" value="${esc(/^https?:/.test(f.image) ? f.image : "")}" placeholder="https://…jpg"></label>
+          <div class="grid2" style="gap:8px"><b class="small" style="grid-column:1/-1">🏷️ Discount code <span class="muted" style="font-weight:500">— only if this product has its own; else the brand's code shows (Edit brand)</span></b>
+            <label class="small">Code<input name="cp_code" value="${esc((f.coupon || {}).code || "")}" placeholder="SKP10"></label>
+            <label class="small">What it gives<input name="cp_offer" value="${esc((f.coupon || {}).offer || "")}" placeholder="10% off"></label>
+            <label class="small">Valid until <span class="muted">(optional)</span><input name="cp_until" type="date" value="${esc((f.coupon || {}).until || "")}"></label></div>
           <div><b class="small">Categories</b><div class="ctree">${(D.categories || []).map(c => { const box = (x, cls = "") => `<label class="${cls}"><input type="checkbox" name="cat" value="${esc(x.id)}" ${f.category.includes(x.id) ? "checked" : ""}>${x.emoji ? esc(x.emoji) + " " : ""}${esc(x.name)}</label>`;
             return `<div class="grp">${box(c, "top")}${(c.sub || []).length ? `<div class="kids">${c.sub.map(x => box(x)).join("")}</div>` : ""}</div>`; }).join("")}</div></div>
         </div>
@@ -1095,13 +1099,17 @@
   }
 
   const blogo = (n, px = 24) => { const l = (brandRec(n) || {}).logo; return l ? `<img src="${esc(l)}" alt="" style="width:${px}px;height:${px}px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:8px" onerror="this.remove()">` : ""; };
+  // a brand's discount code + how often codes were copied on its products (D.copies: per product id)
+  const codeStats = b => { const n = { d30: 0, all: 0 }; b.products.forEach(p => { const c = (D.copies || {})[p.id]; if (c) { n.d30 += c.d30; n.all += c.all; } });
+    return { code: ((brandRec(b.name) || {}).coupon || {}).code || "", n }; };
   function vBrands() {
     const list = brandList().filter(b => !q || b.name.toLowerCase().includes(q));
     return `<div class="between"><h1>Brands <span class="muted" style="font:500 16px Inter,sans-serif">${list.length}</span></h1><input id="q" placeholder="Search brands…" value="${esc(q)}" style="width:220px"></div>
-      <div class="tablebox"><table class="table"><thead><tr><th>Brand</th><th>Collabs</th><th>Products</th><th>Paid deals</th><th>Barter deals</th><th title="Clicks on their tracked link (shubhkaprateek.com/go/…), last 30 days">Link clicks</th><th>Brand page</th></tr></thead><tbody>
+      <div class="tablebox"><table class="table"><thead><tr><th>Brand</th><th>Collabs</th><th>Products</th><th>Paid deals</th><th>Barter deals</th><th title="Clicks on their tracked link (shubhkaprateek.com/go/…), last 30 days">Link clicks</th><th title="Their discount code, and how many times it was copied on the website (last 30 days · all time)">🏷️ Code copies</th><th>Brand page</th></tr></thead><tbody>
       ${list.map(b => `<tr style="cursor:pointer" data-brand="${esc(b.name)}"><td>${blogo(b.name)}<b>${esc(b.name)}</b> <a class="small" href="${esc(adsLink(b.name))}" target="_blank" rel="noopener" title="Their ads in the Meta Ad Library">📢 Ads</a></td><td>${b.enquiries.length}</td><td>${b.products.length}</td>
         ${(m => `<td>${m.paidN ? `₹${m.paid.toLocaleString("en-IN")} <span class="muted small">· ${m.paidN}</span>` : `<span class="muted small">—</span>`}</td><td>${m.barterN ? `₹${m.barter.toLocaleString("en-IN")} <span class="muted small">· ${m.barterN}</span>` : `<span class="muted small">—</span>`}</td>`)(brandMoney(b))}
         <td>${(r => r && r.goLink ? `${(r.clicks || {}).d30 || 0} <span class="muted small">· ${(r.clicks || {}).all || 0} all</span>` : `<span class="muted small">no link</span>`)(brandRec(b.name))}</td>
+        <td>${(c => c.code || c.n.all ? `${c.code ? `<b>${esc(c.code)}</b> ` : ""}${c.n.d30} <span class="muted small">· ${c.n.all} all</span>` : `<span class="muted small">no code</span>`)(codeStats(b))}</td>
         <td>${brandLink(b.name) ? `<a href="${esc(brandLink(b.name))}" target="_blank" rel="noopener">${esc(brandLink(b.name).replace(/^https:\/\//, ""))}</a>` : `<span class="muted small">after first product</span>`}</td></tr>`).join("")}
       </tbody></table></div>`;
   }
@@ -1152,7 +1160,7 @@
 
   // read the product form into editing.form (so re-renders keep what was typed)
   const readPF = () => { const f = $("pf"); if (!f) return; const fd = new FormData(f);
-    editing.form = { name: fd.get("name") || "", brand: fd.get("brand") || "", link: fd.get("link") || "", image: fd.get("image") || (editing.form || {}).image || "", category: fd.getAll("cat"), ...(f.querySelector('[name="hidden"]') ? { hidden: fd.get("hidden") === "1" } : {}) }; };
+    editing.form = { name: fd.get("name") || "", brand: fd.get("brand") || "", link: fd.get("link") || "", image: fd.get("image") || (editing.form || {}).image || "", category: fd.getAll("cat"), coupon: { code: (fd.get("cp_code") || "").trim(), offer: (fd.get("cp_offer") || "").trim(), until: fd.get("cp_until") || "" }, ...(f.querySelector('[name="hidden"]') ? { hidden: fd.get("hidden") === "1" } : {}) }; };
 
   function wire() {
     root.querySelectorAll("[data-burger]").forEach(b => b.onclick = () => { navOpen = !navOpen; render(); });
@@ -1409,6 +1417,10 @@
         <label>Instagram<input name="instagram" value="${esc(b.instagram)}" placeholder="@brand"></label>
         <label style="grid-column:1/-1">Logo <span class="muted small" style="font-weight:500">(shows on the media kit)</span><span class="row" style="align-items:center">${b.logo ? `<img src="${esc(b.logo)}" alt="" style="width:40px;height:40px;border-radius:50%;object-fit:cover">` : ""}<input name="logo" type="file" accept="image/*" style="flex:1">${b.logo ? `<label class="small" style="display:flex;gap:6px;align-items:center;font-weight:500"><input type="checkbox" name="nologo" style="width:auto"> Remove</label>` : ""}</span></label>
         <label style="grid-column:1/-1">Website<input name="website" value="${esc(b.website)}" placeholder="https://…"></label>
+        <b class="small" style="grid-column:1/-1;margin-top:4px">🏷️ Discount code for our audience <span class="muted" style="font-weight:500">— shows loud on all their products; empty = none</span></b>
+        <label>Code<input name="cp_code" value="${esc((b.coupon || {}).code || "")}" placeholder="SKP10"></label>
+        <label>What it gives<input name="cp_offer" value="${esc((b.coupon || {}).offer || "")}" placeholder="10% off / Flat ₹200 off"></label>
+        <label>Valid until <span class="muted small" style="font-weight:500">(optional — hides itself after)</span><input name="cp_until" type="date" value="${esc((b.coupon || {}).until || "")}"></label>
         <label style="grid-column:1/-1">🔗 Their page <span class="muted small" style="font-weight:500">(where your tracked link goes — e.g. their Amazon store; empty = website, else Instagram)</span><input name="page" value="${esc(b.page || "")}" placeholder="https://www.amazon.in/stores/…" inputmode="url"></label>
         <p class="muted small" style="grid-column:1/-1;margin:0">${b.goLink ? `Tracked link: <b>${esc(b.goLink.replace(/^https?:\/\//, ""))}</b>` : "Saving a page, website or Instagram gives this brand a tracked link: shubhkaprateek.com/go/…"}</p>
         <label style="grid-column:1/-1">📢 Meta Ad Library link <a class="small" href="${esc(adsSearch(b.name))}" target="_blank" rel="noopener">search it ↗</a><input name="ads" value="${esc(b.ads || "")}" placeholder="https://www.facebook.com/ads/library/?…&view_all_page_id=…"></label>
@@ -1421,7 +1433,7 @@
     const f = dlg.querySelector("form"), close = () => { dlg.close(); dlg.remove(); };
     dlg.querySelectorAll("[data-x]").forEach(x => x.onclick = close); dlg.addEventListener("cancel", close);
     f.onsubmit = async ev => { ev.preventDefault(); const btn = f.querySelector("button.main"); btn.disabled = true;
-      try { await api("brand.save", { slug, brand: { name: f.name.value, instagram: f.instagram.value, website: f.website.value, ads: f.ads.value, page: f.page.value } });
+      try { await api("brand.save", { slug, brand: { name: f.name.value, instagram: f.instagram.value, website: f.website.value, ads: f.ads.value, page: f.page.value, coupon: { code: f.cp_code.value, offer: f.cp_offer.value, until: f.cp_until.value } } });
         if (f.logo.files[0]) await api("brand.logo", { name: f.name.value, data: await shrink(f.logo.files[0]) }); else if (f.nologo && f.nologo.checked) await api("brand.logo", { name: f.name.value, remove: true });
         close(); toast("Brand saved");
         if (view === "brand") { openId = f.name.value.trim(); location.hash = "brand/" + encodeURIComponent(openId); } render(); } catch { btn.disabled = false; } };

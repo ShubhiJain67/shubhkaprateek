@@ -9,7 +9,7 @@
 // Public: POST /enquiry — the media kit's enquiry form (shubhkaprateek.com/mediakit and /collab) saves into the database here.
 
 import * as store from "./store.js";
-import { brandClicks } from "./report.js";   // clicks on brand tracked links (/go/<brand code>)
+import { brandClicks, couponCopies } from "./report.js";   // clicks on brand tracked links (/go/<brand code>)
 
 const STATUSES = ["new", "hold", "confirmed", "product", "live", "shot", "edited", "delivered", "closed", "declined"];   // delivered = the work is done · closed = all dues cleared too
 const DEAL_FIELDS = ["brand", "email", "package", "product_link", "message", "price", "payment", "payment_due", "product_value", "shoot_by", "post_by", "contact", "contacts", "notes", "source", "dispatched_on", "received_on", "live_on", "paid_on", "script", "non_negotiables", "instagram", "deliverables", "draft_on", "draft_link", "trial_reels", "txn_id", "payment_notes", "pitch_stats", "collab_on", "reels", "show_kit", "kit_views", "return_product", "returned_on", "deal_type", "deal_items", "no_product", "reel_code", "reel_days", "reel_lives", "affiliate", "affiliate_pct", "content_links"];
@@ -191,7 +191,8 @@ async function load(env, h) {
   for (const b of Object.values(brands)) b.clicks = clicks[b.dbId] || { all: 0, d7: 0, d30: 0, from: {} };
   const agreementTemplate = await store.getSetting(env, "agreementTemplate", DEFAULT_AGREEMENT_TEMPLATE);
   for (const a of agreements) a.url = a.active && a.token ? `${env.SITE_URL || "https://shubhkaprateek.com"}/terms.html?t=${a.token}` : "";
-  return { products, reels, categories, featured, brands, enquiries, events, agreements, agreementTemplate, packages, ideas, kit, kitAuto, featuredPlan };
+  let copies = {}; try { copies = await couponCopies(env); } catch {}   // discount codes copied, per product
+  return { products, reels, categories, featured, brands, enquiries, events, agreements, agreementTemplate, packages, ideas, kit, kitAuto, featuredPlan, copies };
 }
 // Private terms use random bearer links. Admin responses may retrieve an active token for copying; the public endpoint looks it up by its SHA-256 hash.
 const tokenHash = async token => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token))), b => b.toString(16).padStart(2, "0")).join("");
@@ -418,7 +419,8 @@ async function run(a, env, h) {
     Object.assign(p, { name: clip(x.name, 200).trim(), brand: clip(x.brand, 120).trim(), category: [].concat(x.category || []).map(c => clip(c, 60)), variants });
     // a new product added for a collab whose reel isn't live yet stays off the website until the reel goes live
     if (isNew && a.enquiryId) { const e0 = await getEnquiry(env, a.enquiryId); if (e0 && !e0.live_on && !e0.reel_code) p.hidden = true; }
-    if ("hidden" in x) { if (x.hidden) p.hidden = true; else delete p.hidden; }   // the "Hidden from the website" box in the product form
+    if ("hidden" in x) { if (x.hidden) p.hidden = true; else delete p.hidden; }
+    if ("coupon" in x) { const c = store.cleanCoupon(x.coupon); if (c) p.coupon = c; else delete p.coupon; }   // this product's own code (else the brand's)   // the "Hidden from the website" box in the product form
     await store.writeProducts(env, products);
     if (oldImage && oldImage !== image) await store.deleteImageUrls(env, [oldImage]);
     if (a.enquiryId) {                                                 // part of a collab → link it + move the status on

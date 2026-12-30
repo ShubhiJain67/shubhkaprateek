@@ -34,7 +34,8 @@ export async function ensure(env, h) {
   try { const cols = (((await db.prepare("PRAGMA table_info(brands)").all()).results) || []).map(c => c.name);
     if (!cols.includes("ads")) await db.prepare("ALTER TABLE brands ADD COLUMN ads TEXT").run();     // link to their Meta Ad Library
     if (!cols.includes("page")) await db.prepare("ALTER TABLE brands ADD COLUMN page TEXT").run();   // their page — where the tracked link sends people
-    if (!cols.includes("logo")) await db.prepare("ALTER TABLE brands ADD COLUMN logo TEXT").run();   // their logo (Instagram profile picture), stored in the database
+    if (!cols.includes("logo")) await db.prepare("ALTER TABLE brands ADD COLUMN logo TEXT").run();
+    if (!cols.includes("coupon")) await db.prepare("ALTER TABLE brands ADD COLUMN coupon TEXT").run();   // their discount code for our audience: {code, offer, until}   // their logo (Instagram profile picture), stored in the database
     if (!cols.includes("go")) await db.prepare("ALTER TABLE brands ADD COLUMN go TEXT").run();       // the tracked link's fixed code: shubhkaprateek.com/go/<go>
   } catch {}
   const flags = new Set((((await db.prepare("SELECT key FROM settings WHERE key IN ('imported', 'fix:brands:1')").all()).results) || []).map(r => r.key));
@@ -83,7 +84,7 @@ export async function readBrands(env) {
   const rows = (await env.STATS.prepare("SELECT * FROM brands ORDER BY slug").all()).results || [];
   const site = env.SITE_URL || "https://shubhkaprateek.com";
   return Object.fromEntries(rows.map(b => [b.slug, { name: b.name, id: b.number, link: `${site}/brand/${b.number}`, instagram: b.instagram || "", website: b.website || "", ads: b.ads || "",
-    page: b.page || "", logo: b.logo || "", go: b.go || "", goLink: b.go && brandTarget(b) ? `${site}/go/${b.go}` : "", dbId: b.id }]));
+    page: b.page || "", logo: b.logo || "", coupon: J(b.coupon, null), go: b.go || "", goLink: b.go && brandTarget(b) ? `${site}/go/${b.go}` : "", dbId: b.id }]));
 }
 // ---- a brand's tracked link: shubhkaprateek.com/go/<code> → their page (the "Their page" link; else website; else Instagram)
 // The code is fixed the first time a page/website/Instagram is saved and never changes — renaming the brand keeps shared links working.
@@ -126,7 +127,10 @@ export async function setBrandLogo(env, name, data) {
   await env.STATS.prepare("UPDATE brands SET logo = ? WHERE id = ?").bind(url, b.id).run(); await invalidate(env);
   return url;
 }
-export async function saveBrand(env, slug, { name, instagram, website, ads, page }) {
+// a discount code: { code, offer ("10% off"), until (YYYY-MM-DD, optional) } — no code = none
+export const cleanCoupon = c => { const code = String((c || {}).code || "").trim().replace(/\s+/g, "").slice(0, 40); if (!code) return null;
+  const until = /^\d{4}-\d{2}-\d{2}$/.test((c || {}).until || "") ? c.until : ""; return { code, offer: String(c.offer || "").trim().slice(0, 60), ...(until ? { until } : {}) }; };
+export async function saveBrand(env, slug, { name, instagram, website, ads, page, coupon }) {
   const db = env.STATS; let b = await db.prepare("SELECT * FROM brands WHERE slug = ?").bind(slug).first();
   if (!b && name) { await brandId(env, name); b = await db.prepare("SELECT * FROM brands WHERE slug = ?").bind(slugOf(name)).first(); }
   if (!b) throw new Error("That brand is gone");
@@ -134,6 +138,7 @@ export async function saveBrand(env, slug, { name, instagram, website, ads, page
   if (ns !== b.slug && await db.prepare("SELECT 1 FROM brands WHERE slug = ?").bind(ns).first()) return mergeBrand(env, b.slug, ns);   // renamed to a brand you already have → they become one
   await db.batch([
     db.prepare("UPDATE brands SET name = ?, slug = ?, instagram = ?, website = ?, ads = ?, page = ? WHERE id = ?").bind(nn, ns, String(instagram ?? b.instagram ?? "").trim(), String(website ?? b.website ?? "").trim(), String(ads ?? b.ads ?? "").trim(), String(page ?? b.page ?? "").trim().slice(0, 500), b.id),
+    ...(coupon !== undefined ? [db.prepare("UPDATE brands SET coupon = ? WHERE id = ?").bind(JSON.stringify(cleanCoupon(coupon)), b.id)] : []),
     db.prepare("UPDATE enquiries SET brand = ? WHERE lower(trim(brand)) = lower(?)").bind(nn, b.name),
   ]);
   await giveGoCode(env, b.id);
@@ -274,7 +279,8 @@ export async function snapshot(env, h) {
   const [categories, allProducts, reels, featured, allBrands] = await Promise.all([readCategories(env), readProducts(env), readReels(env), getFeatured(env), readBrands(env)]);
   const products = allProducts.filter(p => !p.hidden);   // a collab's product stays off the website until its reel goes live
   // brands with a tracked link → "Visit <brand>'s page" on their product pages (only the name + link code, nothing private)
-  const brands = Object.values(allBrands).filter(b => b.goLink).map(b => ({ name: b.name, go: b.go }));
+  // brands with a tracked link or a discount code (only the code — the rest stays private)
+  const brands = Object.values(allBrands).filter(b => b.goLink || (b.coupon && b.coupon.code)).map(b => ({ name: b.name, ...(b.goLink ? { go: b.go } : {}), ...(b.coupon && b.coupon.code ? { coupon: b.coupon } : {}) }));
   const body = JSON.stringify({ site: { ...site, site: { ...(site.site || {}), featured } }, categories, products, reels, brands });
   if (env.DRAFTS) try { await env.DRAFTS.put(SNAP, body, { expirationTtl: 600 }); } catch {}
   return body;

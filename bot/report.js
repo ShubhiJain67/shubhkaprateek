@@ -28,7 +28,7 @@ export async function hitHttp(req, env, url) {
   if (req.method !== "POST" || !env.STATS) return new Response(null, { status: 204, headers: cors });
   try {
     const h = JSON.parse((await req.text()).slice(0, 500));
-    const kind = ["buy", "buy_page", "go", "view"].includes(h.k) ? h.k : "";   // buy = Buy clicked on home/reel pages, buy_page = on the product's own page
+    const kind = ["buy", "buy_page", "go", "view", "coupon"].includes(h.k) ? h.k : "";   // coupon = a discount code copied   // buy = Buy clicked on home/reel pages, buy_page = on the product's own page
     const item = /^(p:\d{1,6}|r:[A-Za-z0-9_-]{5,20})$/.test(h.i || "") ? h.i : "";
     const src = String(h.f || "").toLowerCase().replace(/[^a-z0-9 _.-]/g, "").trim().slice(0, 40) || "direct";
     if (kind && item) {
@@ -47,6 +47,14 @@ export async function countHit(env, kind, item, src) {
   await env.STATS.prepare("INSERT INTO hits (day, kind, item, src, n) VALUES (?, ?, ?, ?, 1) ON CONFLICT (day, kind, item, src) DO UPDATE SET n = n + 1").bind(IST(), kind, item, src).run();
 }
 // clicks on every brand's tracked link, for the dashboard: { <brand db id>: { all, d7, d30, from: { bio: 3, … } } }
+// discount codes copied on the website, per product: { "<id>": { all, d30 } }
+export async function couponCopies(env) {
+  if (!env.STATS) return {};
+  await statsTable(env);
+  const d30 = new Date(Date.now() + 5.5 * 3600e3 - 29 * 864e5).toISOString().slice(0, 10);
+  const rows = (await env.STATS.prepare("SELECT item, SUM(n) AS n, SUM(CASE WHEN day >= ? THEN n ELSE 0 END) AS d30 FROM hits WHERE kind = 'coupon' GROUP BY item").bind(d30).all()).results || [];
+  return Object.fromEntries(rows.map(r => [r.item.slice(2), { all: +r.n || 0, d30: +r.d30 || 0 }]));
+}
 export async function brandClicks(env) {
   if (!env.STATS) return {};
   await statsTable(env);
@@ -107,7 +115,7 @@ export async function buildReport(env, h, slug, days) {
       const v = (p.variants || [])[0] || {};
       return { id: p.id, name: p.name, image: (p.variants || []).map(v => v.image).find(Boolean) || "", link: v.link || "",
         page: `${siteUrl}/product/${p.id}`, categories: [].concat(p.category || []).map(c => catName[c] || c),
-        reels: myReels.filter(r => r.products.includes(p.id)).length, buy: 0, buyPage: 0, go: 0, views: 0, from: {} };
+        reels: myReels.filter(r => r.products.includes(p.id)).length, buy: 0, buyPage: 0, go: 0, views: 0, coupon: 0, from: {} };
     }),
     reels: myReels.map(({ products, ...r }) => ({ ...r, views: 0 })), note: "",
     // their tracked link (shubhkaprateek.com/go/<code> → their page): clicks + where they came from (?from=bio …)
@@ -122,6 +130,7 @@ export async function buildReport(env, h, slug, days) {
       else if (p && r.kind === "buy_page") p.buyPage += n;
       else if (p && r.kind === "go") { p.go += n; p.from[r.src] = (p.from[r.src] || 0) + n; }
       else if (p && r.kind === "view") p.views += n;
+      else if (p && r.kind === "coupon") p.coupon += n;
       else if (r.kind === "view") { const rl = out.reels.find(x => "r:" + x.code === r.item); if (rl) rl.views += n; }
       else if (r.kind === "go" && r.item === "b:" + rec.dbId) {
         out.page ||= { link: "", clicks: 0, from: {} };          // link removed later: its past clicks still count
