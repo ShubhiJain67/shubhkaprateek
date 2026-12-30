@@ -1,0 +1,173 @@
+// End-to-end: the real worker, a real local database. Covers every entity's main flow + the views + public endpoints.
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { start } from "./harness.mjs";
+
+let t;
+before(async () => { t = await start(); });
+after(async () => { await t?.mf.dispose(); });
+const ok = (r, code = 200) => { assert.equal(r.status, code, `${r.status}: ${r.text.slice(0, 300)}`); return r.json; };
+
+test("login is required", async () => {
+  assert.equal((await t.call("GET", "/api/v1/ping", undefined, { "X-Passcode": "nope" })).status, 401);
+  ok(await t.api("GET", "/ping"));
+});
+
+let catTree;
+test("categories: save tree, reorder, reject duplicates", async () => {
+  catTree = ok(await t.api("PUT", "/categories", [
+    { id: "toys", name: "Toys", emoji: "🧸", keywords: ["toy"], sub: [{ id: "lego", name: "Building sets", keywords: ["lego", "build"] }] },
+    { id: "marvel", name: "Marvel", theme: true, keywords: ["iron man", "marvel"] }]));
+  assert.equal(catTree[0].sub[0].id, "lego");
+  assert.equal((await t.api("PUT", "/categories", [{ id: "a", name: "A" }, { id: "a", name: "B" }])).status, 400);
+});
+
+let productId, brandId;
+test("products: create with brand + categories; brand made on the fly", async () => {
+  const p = ok(await t.api("POST", "/products", { name: "Hogwarts Castle Build", brand: "Legend of Toys", links: [{ url: "https://lottoys.in/p/1", image: "https://x/y.jpg" }], categories: ["lego"] }), 201);
+  productId = p.id; brandId = p.brand_id; assert.equal(p.brand, "Legend of Toys"); assert.deepEqual(p.categories, ["lego"]);
+  assert.equal((await t.api("POST", "/products", { name: "x", links: [{ url: "https://a.b" }], categories: ["nope"] })).status, 400);
+  const again = ok(await t.api("POST", "/products", { name: "Another", brand: "legend of toys", links: [{ url: "https://a.b/2" }] }), 201);
+  assert.equal(again.brand_id, brandId, "same brand, any case");
+});
+
+test("brands: patch, coupon shows on the site, logo upload", async () => {
+  ok(await t.api("PATCH", `/brands/${brandId}`, { coupon_code: "skp 10", coupon_offer: "10% off", go_code: "lot", instagram: "@legendoftoys" }));
+  const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+  const { logo } = ok(await t.api("POST", `/brands/${brandId}/logo`, { data: png }));
+  assert.match(logo, /^\/media\/logo-/);
+  const m = await t.call("GET", logo); assert.equal(m.status, 200); assert.equal(m.headers.get("content-type"), "image/png");
+  const site = ok(await t.call("GET", "/public/site"));
+  const p = site.products.find(x => x.id === productId); assert.deepEqual(p.coupon, { code: "SKP10", offer: "10% off" });
+  assert.deepEqual(site.brands.find(b => b.name === "Legend of Toys"), { name: "Legend of Toys", go: "lot", coupon: { code: "SKP10", offer: "10% off" } });
+});
+
+let dealId;
+test("deals: create → confirm makes owed concepts + fee earning", async () => {
+  const d = ok(await t.api("POST", "/deals", { brand: "Legend of Toys", type: "collab", fee: 5000, post_by: "2027-01-10", payment_due: "2027-01-20",
+    deliverables: [{ kind: "reel", qty: 2 }, { kind: "story", qty: 1 }, { kind: "other", label: "Raw footage" }],
+    items: [{ product_id: productId, name: "Castle", worth: 12000 }], contacts: [{ name: "Riya", phone: "+91 99" }] }), 201);
+  dealId = d.id; assert.equal(d.status, "new");
+  assert.equal((await t.api("POST", `/deals/${dealId}/move`, { to: "closed" })).status, 409, "can't close a new deal");
+  ok(await t.api("POST", `/deals/${dealId}/move`, { to: "confirmed" }));
+  const v = ok(await t.api("GET", `/views/deals/${dealId}`));
+  assert.equal(v.concepts.length, 3); assert.deepEqual(v.concepts.map(c => c.kind).sort(), ["reel", "reel", "story"]);
+  assert.equal(v.stage.stage, "waiting_product");
+  const fee = v.earnings.find(e => e.source === "fee"); assert.equal(fee.amount, 5000); assert.equal(fee.status, "pending");
+  ok(await t.api("POST", `/deals/${dealId}/sync-concepts`, {}));
+  assert.equal(ok(await t.api("GET", `/views/deals/${dealId}`)).concepts.length, 3, "no duplicates");
+});
+
+test("product waiting on content is hidden from the website until posted", async () => {
+  const site = ok(await t.call("GET", "/public/site"));
+  assert.equal(site.products.some(p => p.id === productId), false);
+});
+
+test("product received → barter worth counts", async () => {
+  ok(await t.api("POST", `/deals/${dealId}/product-received`, {}));
+  const v = ok(await t.api("GET", `/views/deals/${dealId}`));
+  assert.equal(v.stage.stage, "in_production"); assert.equal(v.stage.detail, "Planned");
+  assert.equal(v.earnings.find(e => e.source === "product").amount, 12000);
+});
+
+test("concepts: approval flow, posting makes the reel + shows products", async () => {
+  const v = ok(await t.api("GET", `/views/deals/${dealId}`)), reel1 = v.concepts.find(c => c.kind === "reel"), story = v.concepts.find(c => c.kind === "story");
+  const mv = (id, to, url) => t.api("POST", `/concepts/${id}/move`, { to, url });
+  ok(await mv(reel1.id, "shot"));
+  assert.equal((await mv(reel1.id, "posted", "https://www.instagram.com/reel/DhhkcnaSCCv/")).status, 409, "approval can't be skipped");
+  ok(await mv(reel1.id, "in_review")); ok(await mv(reel1.id, "approved"));
+  assert.equal((await mv(reel1.id, "posted", "")).status, 409, "needs a link");
+  const posted = ok(await mv(reel1.id, "posted", "https://www.instagram.com/reel/DhhkcnaSCCv/?igsh=abc"));
+  assert.equal(posted.status, "posted"); assert.equal(posted.reel.url, "https://www.instagram.com/reel/DhhkcnaSCCv/");
+  const site = ok(await t.call("GET", "/public/site"));
+  assert.equal(site.products.some(p => p.id === productId), true, "product live with its reel");
+  assert.ok(site.reels.some(r => r.code === "DhhkcnaSCCv" && r.products.includes(productId)));
+  // story: planned → posted directly with a story link
+  assert.equal((await mv(story.id, "posted", "https://www.instagram.com/reel/AAAAAAA/")).status, 409, "a story needs a story link");
+  ok(await mv(story.id, "posted", "https://www.instagram.com/stories/shubhkaprateek/4052596671694547236"));
+  // the deal's history shows its concepts' lines
+  const h = ok(await t.api("GET", `/views/deals/${dealId}`)).history.map(e => e.text);
+  assert.ok(h.some(x => /Reel 1 → 🚀 Posted/.test(x))); assert.ok(h.some(x => /Story 1 → 🚀 Posted/.test(x)));
+});
+
+test("deal: delivered only when everything owed is posted; close needs payment", async () => {
+  let v = ok(await t.api("GET", `/views/deals/${dealId}`));
+  assert.equal(v.stage.stage, "in_production"); assert.deepEqual(v.stage.owed.reel, { owed: 2, posted: 1 });
+  const reel2 = v.concepts.find(c => c.kind === "reel" && c.status !== "posted");
+  for (const s of ["shot", "in_review", "approved"]) ok(await t.api("POST", `/concepts/${reel2.id}/move`, { to: s }));
+  ok(await t.api("POST", `/concepts/${reel2.id}/move`, { to: "posted", url: "https://www.instagram.com/reel/DfHN_zDSN5X/" }));
+  v = ok(await t.api("GET", `/views/deals/${dealId}`)); assert.equal(v.stage.stage, "payment_due");
+  assert.equal((await t.api("POST", `/deals/${dealId}/move`, { to: "closed" })).status, 409);
+  const fee = v.earnings.find(e => e.source === "fee");
+  ok(await t.api("POST", `/earnings/${fee.id}/receive`, { ref: "UPI123" }));
+  ok(await t.api("POST", `/deals/${dealId}/move`, { to: "closed" }));
+  const kit = ok(await t.call("GET", "/public/mediakit"));
+  assert.ok(kit.brands.some(b => b.name === "Legend of Toys")); assert.equal(kit.collabs.length, 2);
+});
+
+test("unpost removes the reel and hides products again (if nothing else posted them)", async () => {
+  const own = ok(await t.api("POST", "/concepts", { title: "Our own reel", product_ids: [] }), 201);
+  assert.deepEqual(own.steps, ["idea", "planned", "to_shoot", "shot", "posted"]);
+  ok(await t.api("POST", `/concepts/${own.id}/move`, { to: "posted", url: "https://www.instagram.com/reel/DfJSWTLSvaV/" }));
+  const u = ok(await t.api("POST", `/concepts/${own.id}/unpost`, {}));
+  assert.equal(u.status, "shot"); assert.equal(u.reel, null);
+  assert.equal((await t.api("POST", `/concepts/${own.id}/move`, { to: "posted", url: "https://www.instagram.com/reel/DhhkcnaSCCv/" })).status, 409, "link used by another concept");
+});
+
+test("notes with files, on a concept, show on its deal", async () => {
+  const v = ok(await t.api("GET", `/views/deals/${dealId}`)), c = v.concepts[0];
+  const pdf = "data:application/pdf;base64,JVBERi0xLjQKJcfsj6IK";
+  ok(await t.api("POST", "/events", { entity: `concept:${c.id}`, text: "Retake the hook", files: [pdf] }), 201);
+  const h = ok(await t.api("GET", `/views/deals/${dealId}`)).history; const n = h.find(e => e.text === "Retake the hook");
+  assert.equal(n.kind, "note"); assert.match(n.files[0], /\.pdf$/);
+  ok(await t.api("DELETE", `/events/${n.id}`));
+  const sys = h.find(e => e.kind !== "note"); assert.equal((await t.api("DELETE", `/events/${sys.id}`)).status, 409);
+});
+
+test("earnings: Amazon CSV import, re-import replaces, summary", async () => {
+  const csv = `Fee-Earnings reports from 01-11-2026 to 30-11-2026\nCategory,Name,ASIN,Seller,Tracking ID,Date Shipped,Price(Rs.),Items Shipped,Returns,Revenue(Rs.),Ad Fees(Rs.),Device Type Group\n` +
+    `Toys,"Minion Comforter, big",B0ABCDEFGH,Amazon,shubhkaprat01-21,05/11/2026,999,2,0,1998,79.92,Mobile\nToys,Minion Comforter,B0ABCDEFGH,Amazon,shubhkaprat01-21,20/11/2026,999,1,0,999,39.96,Mobile\n` +
+    `Home,Lamp,B0ZZZZZZZZ,Amazon,shubhkaprat0b-21,07/11/2026,500,1,0,500,25,Desktop\n`;
+  const pv = ok(await t.api("POST", "/earnings/import/amazon", { csv, preview: true })); assert.equal(pv.lines, 3); assert.equal(pv.total, 145);
+  const r = ok(await t.api("POST", "/earnings/import/amazon", { csv })); assert.equal(r.lines, 2); assert.deepEqual(r.months, ["2026-11"]);
+  ok(await t.api("POST", "/earnings/import/amazon", { csv }));
+  const s = ok(await t.api("GET", "/views/earnings"));
+  assert.equal(s.lines.filter(l => l.source === "amazon").length, 2, "re-import replaced, not doubled");
+  assert.equal(s.by_source.find(x => x.key === "amazon").pending, 145);
+  ok(await t.api("POST", "/earnings/amazon/2026-11/receive", {}));
+  assert.equal(ok(await t.api("GET", "/views/earnings")).by_source.find(x => x.key === "amazon").received, 145);
+  assert.equal((await t.api("POST", "/earnings/import/amazon", { csv: "a,b\n1,2\n3,4" })).status, 400);
+});
+
+test("views: today + calendar + concepts list", async () => {
+  ok(await t.api("POST", "/concepts", { title: "Shoot me", shoot_on: "2026-01-01", post_on: "2026-01-02" }), 201);
+  const today = ok(await t.api("GET", "/views/today")); assert.ok(today.overdue.some(c => c.title === "Shoot me"));
+  const cal = ok(await t.api("GET", "/views/calendar?from=2026-01-01&to=2026-01-31")); assert.deepEqual(cal.items.map(i => i.type).sort(), ["post", "shoot"]);
+  const list = ok(await t.api("GET", "/views/concepts?filter=all")); assert.ok(list.items.length >= 5);
+  const one = ok(await t.api("GET", `/views/concepts/${list.items.find(c => c.deal_id).id}`)); assert.equal(one.deal.brand, "Legend of Toys");
+  const b = ok(await t.api("GET", `/views/brands/${brandId}`)); assert.equal(b.deals.length, 1); assert.ok(b.reels.length >= 2);
+});
+
+test("public: enquiry form, tracked link + click counter, brand report, terms signing", async () => {
+  ok(await t.call("POST", "/public/enquiry", { brand: "New Brand Co", email: "hi@new.co", message: "Love your page" }), 201);
+  assert.equal((await t.call("POST", "/public/enquiry", { brand: "x", email: "bad" })).status, 422);
+  const d = ok(await t.api("GET", "/views/deals?status=new")).find(x => x.brand === "New Brand Co"); assert.ok(d);
+  const go = await t.call("GET", "/go/lot?from=bio", undefined, { "User-Agent": "Mozilla/5.0" });
+  assert.equal(go.status, 302); assert.equal(go.headers.get("location"), "https://www.instagram.com/legendoftoys/");
+  assert.equal((await t.call("POST", "/public/hit", { k: "buy", i: `p:${productId}`, f: "bio" }, { "User-Agent": "Mozilla/5.0" })).status, 204);
+  const b = ok(await t.api("GET", `/brands/${brandId}`));
+  const rep = ok(await t.call("GET", `/public/brand/${b.number}?days=0&fresh=1`));
+  assert.equal(rep.page.clicks, 1); assert.equal(rep.products.find(p => p.id === productId).buy, 1);
+  ok(await t.api("PUT", "/settings/terms_template", "Brand: {{brand}}\nFee: {{fee}}\n{{deliverables}}"));
+  const link = ok(await t.api("POST", `/agreements/deal/${dealId}`, {}), 201);
+  const page = ok(await t.call("GET", `/public/terms/${link.token}`)); assert.match(page.terms, /Brand: Legend of Toys\nFee: ₹5,000/);
+  ok(await t.call("POST", `/public/terms/${link.token}/sign`, { name: "Riya Sharma", agree: true }));
+  assert.equal((await t.call("POST", `/public/terms/${link.token}/sign`, { name: "Again", agree: true })).status, 409);
+});
+
+test("guards: delete a brand with deals, a posted concept, a deal's fee", async () => {
+  assert.equal((await t.api("DELETE", `/brands/${brandId}`)).status, 409);
+  const posted = ok(await t.api("GET", "/views/concepts?filter=posted")).items[0]; assert.equal((await t.api("DELETE", `/concepts/${posted.id}`)).status, 409);
+  const fee = ok(await t.api("GET", `/earnings?deal_id=${dealId}`)).find(e => e.source === "fee"); assert.equal((await t.api("DELETE", `/earnings/${fee.id}`)).status, 409);
+  assert.equal((await t.api("POST", "/concepts", { title: "" })).status, 422);
+});

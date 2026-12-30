@@ -6,7 +6,7 @@
 <title>Brand page — ShubhKaPrateek</title>
 <meta name="color-scheme" content="light dark">
 <!-- Brand page: shubhkaprateek.com/brand/<5-digit number> — each brand's number is in bot/brands.json.
-     Numbers come live from our analytics through the bot (data/site.json → site.reportApi). -->
+     Numbers come live from our click counter (the API: GET /public/brand/<number>). -->
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -54,6 +54,7 @@
 <body>
   <header class="site-head"><div class="wrap"><a class="brand" href="/"><span class="brand-name">ShubhKaPrateek</span></a></div></header>
   <main class="wrap rp" id="rp"><p class="muted">Loading the report…</p></main>
+<script src="/assets/js/config.js"></script>
 <script>
 (async function () {
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -64,13 +65,13 @@
   const fail = msg => { main.innerHTML = `<p class="muted">${msg}</p>`; };
   if (!/^\d{5}$/.test(brand)) return fail("This link isn't complete — ask us for the link again 🙂");
   let api = "";
-  try { api = ((await (await fetch("/data/site.json", { cache: "no-cache" })).json()).site || {}).reportApi || ""; } catch {}
+  api = SKP_API + "/public";
   if (!api) return fail("Brand pages aren't set up yet.");
   let days = 7;   // 1 = today, 2–30 = last N days, 0 = lifetime
   const PERIODS = [1, 2, 3, 4, 5, 6, 7, 15, 30, 0];
   async function load() {
     let r;
-    try { r = await fetch(`${api}/brand/api?brand=${encodeURIComponent(brand)}&days=${days}${fresh}`); }
+    try { r = await fetch(`${api}/brand/${encodeURIComponent(brand)}?days=${days}${fresh}`); }
     catch { return fail("Couldn't load the page right now — please try again in a minute."); }
     if (r.status === 404) return fail("This link isn't valid — ask us for the link again 🙂");
     const d = await r.json().catch(() => ({}));

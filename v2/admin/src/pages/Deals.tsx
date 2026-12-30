@@ -1,0 +1,188 @@
+import { useState } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { api, useGet } from "../api";
+import { Act, Card, ConceptPill, Empty, Ext, History, KV, Loading, MOVE_BTN, Owed, Page, StagePill, TYPE, KIND, clean, fmtDay, rupees, useDraft, useToast } from "../ui/ui";
+import { DealRow } from "./Today";
+import type { Concept, Contact, DealItem, DealListItem, DealView, Deliverable, Kind, Package } from "../types";
+
+const TABS: [string, string, (d: DealListItem) => boolean][] = [
+  ["active", "Active", d => d.status === "confirmed" && !["delivered", "payment_due"].includes(d.stage.stage)],
+  ["new", "New", d => d.status === "new"], ["done", "Delivered · to be paid", d => ["delivered", "payment_due"].includes(d.stage.stage) && d.status === "confirmed"],
+  ["hold", "On hold", d => d.status === "hold"], ["closed", "Closed", d => d.status === "closed"], ["declined", "Declined", d => d.status === "declined"], ["all", "All", () => true]];
+
+export function Deals() {
+  const { data, error } = useGet<DealListItem[]>("/views/deals");
+  const [sp, setSp] = useSearchParams(); const tab = sp.get("tab") || "active"; const [q, setQ] = useState("");
+  if (!data) return <Loading error={error} />;
+  const f = TABS.find(t => t[0] === tab)![2], list = data.filter(f).filter(d => !q || d.brand.toLowerCase().includes(q.toLowerCase()));
+  return <Page title="Deals" actions={<><input placeholder="Search brands…" value={q} onChange={e => setQ(e.target.value)} style={{ width: 200 }} /><Link to="/deals/new" className="btn main">+ New deal</Link></>}>
+    <div className="tabs">{TABS.map(([k, label, fn]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setSp({ tab: k })}>{label} <span className="muted small">{data.filter(fn).length}</span></button>)}</div>
+    <div className="list">{list.length ? list.map(d => <DealRow key={d.id} d={d} />) : <Empty>Nothing here.</Empty>}</div>
+  </Page>;
+}
+
+// ───────────── the deal form (new + edit)
+type Form = Record<string, any> & { deliverables: Deliverable[]; items: DealItem[]; contacts: Contact[] };
+const toForm = (v?: DealView): Form => v ? { ...v.deal, brand: v.brand.name, requires_approval: !!v.deal.requires_approval, needs_product: !!v.deal.needs_product, return_product: !!v.deal.return_product,
+  show_in_kit: !!v.deal.show_in_kit, deliverables: v.deliverables, items: v.items, contacts: v.contacts,
+  product_dispatched_at: v.deal.product_dispatched_at?.slice(0, 10) ?? "", product_received_at: v.deal.product_received_at?.slice(0, 10) ?? "", returned_at: v.deal.returned_at?.slice(0, 10) ?? "", collab_added_at: v.deal.collab_added_at?.slice(0, 10) ?? "" }
+  : { brand: "", type: "collab", package: "", fee: "", requires_approval: true, needs_product: true, show_in_kit: true, deliverables: [{ kind: "reel", qty: 1, label: null }], items: [], contacts: [] };
+const DAY_MOMENTS = ["product_dispatched_at", "product_received_at", "returned_at", "collab_added_at"];
+function toBody(f: Form) {
+  const { id, brand_id, status, hold_from, created_at, updated_at, pitched_reel_id, pitch_stats, ...rest } = f;
+  const b: any = clean(rest, ["fee", "affiliate_pct"]);
+  for (const k of DAY_MOMENTS) if (b[k]) b[k] = new Date(b[k] + "T12:00:00+05:30").toISOString();
+  b.items = f.items.filter(i => i.name || i.url || i.worth).map(i => clean(i as any, ["worth"]));
+  b.contacts = f.contacts.filter(c => c.name || c.phone || c.email || c.role).map(c => clean(c as any));
+  b.deliverables = f.deliverables.map(d => ({ kind: d.kind, qty: Number(d.qty) || 1, label: d.label || null, done: !!d.done }));
+  return b;
+}
+
+function DealForm({ initial, onSave, onCancel, saveLabel }: { initial: Form; onSave: (b: any) => Promise<void>; onCancel?: () => void; saveLabel: string }) {
+  const { d, f, patch } = useDraft<Form>(initial); const toast = useToast(); const [busy, setBusy] = useState(false);
+  const pk = useGet<Package[]>("/packages"), brands = useGet<{ name: string }[]>("/brands");
+  const list = <K extends "deliverables" | "items" | "contacts">(k: K, i: number, p: object) => patch({ [k]: d[k].map((x: any, j: number) => (j === i ? { ...x, ...p } : x)) } as any);
+  const pickPackage = (name: string) => { const p = pk.data?.find(x => x.name === name); patch({ package: name, ...(p && p.deliverables.length ? { deliverables: p.deliverables } : {}), ...(p?.price && !d.fee ? { fee: p.price.replace(/[^\d]/g, "") } : {}) }); };
+  const chk = (k: string, label: string) => <label className="check"><input type="checkbox" checked={!!d[k]} onChange={e => patch({ [k]: e.target.checked })} /> {label}</label>;
+  return <form className="stack" onSubmit={async e => { e.preventDefault(); if (!d.brand.trim()) return toast("Brand name first"); setBusy(true); try { await onSave(toBody(d)); } catch (x: any) { toast("⚠ " + x.message); } finally { setBusy(false); } }}>
+    <div className="grid2">
+      <label className="f">Brand<input {...f("brand")} list="brandlist" required /><datalist id="brandlist">{brands.data?.map(b => <option key={b.name} value={b.name} />)}</datalist></label>
+      <label className="f">Type<select {...f("type")}>{Object.entries(TYPE).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
+      <label className="f">Package<select value={d.package || ""} onChange={e => pickPackage(e.target.value)}><option value="">—</option>{pk.data?.map(p => <option key={p.id} value={p.name}>{p.name}{p.price ? ` · ${p.price}` : ""}</option>)}{d.package && !pk.data?.some(p => p.name === d.package) && <option value={d.package}>{d.package}</option>}</select></label>
+      <label className="f">Fee (₹)<small>empty = barter</small><input {...f("fee")} inputMode="numeric" placeholder="e.g. 3000" /></label>
+      <label className="f">Affiliate %<small>empty = no affiliate</small><input {...f("affiliate_pct")} inputMode="decimal" /></label>
+      <label className="f">Who reached out<select {...f("source")}><option value="">—</option><option value="inbound">They reached out</option><option value="outbound">We reached out</option><option value="mediakit">Media kit form</option><option value="pitched">We pitched a posted reel</option><option value="agency">Agency</option></select></label>
+      <label className="f">Email<input {...f("email")} type="email" /></label>
+      <label className="f">Their Instagram<input {...f("instagram")} placeholder="@brand" /></label>
+      <label className="f">Shoot by<input {...f("shoot_by")} type="date" /></label>
+      <label className="f">Post by<input {...f("post_by")} type="date" /></label>
+      <label className="f">Payment due<input {...f("payment_due")} type="date" /></label>
+    </div>
+    <div className="row">{chk("requires_approval", "Brand approves before posting")}{chk("needs_product", "They send a product")}{chk("return_product", "Product goes back to them")}{chk("show_in_kit", "Show on the media kit")}</div>
+    {d.needs_product && <div className="grid2">
+      <label className="f">Product dispatched<input {...f("product_dispatched_at")} type="date" /></label><label className="f">Product received<input {...f("product_received_at")} type="date" /></label>
+      {d.return_product && <label className="f">Sent back on<input {...f("returned_at")} type="date" /></label>}<label className="f">Collab added on Instagram<input {...f("collab_added_at")} type="date" /></label>
+      {d.show_in_kit && <label className="f">Views to show on the kit<input {...f("kit_views")} placeholder="e.g. 1.2M" /></label>}</div>}
+
+    <div><h3>What's owed</h3><div className="list">{d.deliverables.map((x, i) => <div key={i} className="row">
+      <select value={x.kind} onChange={e => list("deliverables", i, { kind: e.target.value })} style={{ width: 140 }}><option value="reel">🎬 Reels</option><option value="post">🖼 Posts</option><option value="story">📱 Stories</option><option value="other">✔ Other</option></select>
+      {x.kind === "other" ? <input placeholder="e.g. Raw footage, 3-month usage rights" value={x.label || ""} onChange={e => list("deliverables", i, { label: e.target.value })} style={{ flex: 1 }} /> : <input type="number" min={1} max={30} value={x.qty} onChange={e => list("deliverables", i, { qty: +e.target.value })} style={{ width: 90 }} />}
+      {x.kind === "other" && <label className="check"><input type="checkbox" checked={!!x.done} onChange={e => list("deliverables", i, { done: e.target.checked })} /> done</label>}
+      <button type="button" className="x" onClick={() => patch({ deliverables: d.deliverables.filter((_, j) => j !== i) })}>✕</button></div>)}</div>
+      <button type="button" onClick={() => patch({ deliverables: [...d.deliverables, { kind: "story", qty: 1, label: null }] })}>+ Add</button></div>
+
+    {d.needs_product && <div><h3>Products they send <span className="muted small">(worth counts in Earnings once received)</span></h3><div className="list">{d.items.map((x, i) => <div key={i} className="rowedit">
+      <input placeholder="Product" value={x.name || ""} onChange={e => list("items", i, { name: e.target.value })} /><input placeholder="Link" value={x.url || ""} onChange={e => list("items", i, { url: e.target.value })} />
+      <input placeholder="₹ worth" inputMode="numeric" value={x.worth ?? ""} onChange={e => list("items", i, { worth: e.target.value })} />
+      {d.affiliate_pct ? <input placeholder="🔗 Affiliate link" value={x.affiliate_url || ""} onChange={e => list("items", i, { affiliate_url: e.target.value })} /> : <span />}
+      <button type="button" className="x" onClick={() => patch({ items: d.items.filter((_, j) => j !== i) })}>✕</button></div>)}</div>
+      <button type="button" onClick={() => patch({ items: [...d.items, { product_id: null, name: "", url: "", worth: null, affiliate_url: null }] })}>+ Add product</button></div>}
+
+    <div><h3>Contacts</h3><div className="list">{d.contacts.map((x, i) => <div key={i} className="rowedit">
+      <input placeholder="Name" value={x.name || ""} onChange={e => list("contacts", i, { name: e.target.value })} /><input placeholder="Role" value={x.role || ""} onChange={e => list("contacts", i, { role: e.target.value })} />
+      <input placeholder="Phone" value={x.phone || ""} onChange={e => list("contacts", i, { phone: e.target.value })} /><input placeholder="Email" value={x.email || ""} onChange={e => list("contacts", i, { email: e.target.value })} />
+      <button type="button" className="x" onClick={() => patch({ contacts: d.contacts.filter((_, j) => j !== i) })}>✕</button></div>)}</div>
+      <button type="button" onClick={() => patch({ contacts: [...d.contacts, { name: "", role: "", phone: "", email: "" }] })}>+ Add contact</button></div>
+
+    <div className="grid2"><label className="f">Brand's script<textarea {...f("brief_script")} rows={5} /></label><label className="f">Brand's must-haves<small>one per line</small><textarea {...f("brief_rules")} rows={5} placeholder={"Show the logo in the first 3 seconds\nTag @brand"} /></label></div>
+    <div className="grid2"><label className="f">Their message<textarea {...f("message")} rows={2} /></label><label className="f">Our notes<textarea {...f("notes")} rows={2} /></label></div>
+    <div className="row"><button className="main" disabled={busy}>{busy ? "…" : saveLabel}</button>{onCancel && <button type="button" onClick={onCancel}>Cancel</button>}</div>
+  </form>;
+}
+
+export function NewDeal() {
+  const nav = useNavigate();
+  return <Page title="New deal" back={{ to: "/deals", label: "Deals" }}><Card><DealForm initial={toForm()} saveLabel="Create deal" onSave={async b => { const d = await api("POST", "/deals", b); nav(`/deals/${d.id}`); }} /></Card></Page>;
+}
+
+// ───────────── one deal
+export function DealPage() {
+  const { id } = useParams(); const { data: v, error } = useGet<DealView>(`/views/deals/${id}`); const [edit, setEdit] = useState(false); const nav = useNavigate();
+  if (!v) return <Loading error={error} />;
+  const d = v.deal, st = v.stage, move = (to: string) => api("POST", `/deals/${d.id}/move`, { to });
+  const fee = v.earnings.find(e => e.source === "fee");
+  const mail = d.email ? `mailto:${d.email}?subject=${encodeURIComponent("Collab with ShubhKaPrateek — " + v.brand.name)}` : "";
+  return <Page title={<>{v.brand.name} <span className="sub">· {d.package || TYPE[d.type]}</span></>} back={{ to: "/deals", label: "Deals" }}
+    actions={<><StagePill st={st} /><Owed st={st} /></>}
+    sub={<div className="row">
+      {mail && <a className="btn" href={mail}>✉️ Reply by email</a>}
+      {d.status === "new" && <Act className="ok" run={() => move("confirmed")} done="✅ Confirmed — content added">✅ Confirm</Act>}
+      {d.status === "confirmed" && d.needs_product && !d.product_received_at && <Act run={() => api("POST", `/deals/${d.id}/product-received`, {})} done="📬 Product received">📬 Product received</Act>}
+      {d.status === "confirmed" && st.delivered && <Act className="ok" run={() => move("closed")} disabled={fee?.status === "pending"} title={fee?.status === "pending" ? "Mark the payment received first (Money)" : ""} done="🏁 Closed">🏁 Close — all dues cleared</Act>}
+      {d.status === "hold" && <Act className="ok" run={() => move(d.hold_from || "new")} done="Back from hold">↺ Back from hold</Act>}
+      {(d.status === "closed" || d.status === "declined") && <Act run={() => move(d.status === "closed" ? "confirmed" : "new")} done="Reopened">↺ Reopen</Act>}
+      {["new", "confirmed"].includes(d.status) && <Act run={() => move("hold")} done="On hold">⏸ Hold</Act>}
+      {["new", "hold"].includes(d.status) && <Act className="danger" run={() => move("declined")} done="Declined">✖ Decline</Act>}
+      <span style={{ marginLeft: "auto" }} /><Act className="danger" confirm={`Delete the ${v.brand.name} deal and its content? This can't be undone.`} run={async () => { await api("DELETE", `/deals/${d.id}`); nav("/deals"); }}>Delete</Act>
+    </div>}>
+    <div className="cols">
+      <div className="stack">
+        <DealContent v={v} />
+        {(d.brief_script || d.brief_rules) && !edit && <Card title="Brief" tone="brief">
+          {d.brief_rules && <div><b className="small">Must-haves</b><ul style={{ margin: "4px 0" }}>{d.brief_rules.split(/\n+/).filter(Boolean).map((x, i) => <li key={i}>☐ {x}</li>)}</ul></div>}
+          {d.brief_script && <div><b className="small">Script</b><pre className="pre">{d.brief_script}</pre></div>}</Card>}
+        <Card title="The deal" right={!edit && <button onClick={() => setEdit(true)}>✏️ Edit</button>}>
+          {edit ? <DealForm initial={toForm(v)} saveLabel="Save deal" onCancel={() => setEdit(false)} onSave={async b => { await api("PATCH", `/deals/${d.id}`, b); setEdit(false); }} />
+            : <KV rows={[["Type", TYPE[d.type]], ["Package", d.package], ["Fee", d.fee ? rupees(d.fee) : "Barter"], ["Affiliate", d.affiliate_pct != null ? `💰 ${d.affiliate_pct}%` : ""],
+              ["Who reached out", d.source], ["Email", d.email && <a href={`mailto:${d.email}`}>{d.email}</a>], ["Instagram", d.instagram], ["Approval", d.requires_approval ? "Brand approves before posting" : "No approval needed"],
+              ["Shoot by", d.shoot_by && fmtDay(d.shoot_by, true)], ["Post by", d.post_by && fmtDay(d.post_by, true)], ["Payment due", d.payment_due && fmtDay(d.payment_due, true)],
+              ["Product", !d.needs_product ? "No product" : d.product_received_at ? `📬 received ${fmtDay(d.product_received_at, true)}` : d.product_dispatched_at ? `🚚 dispatched ${fmtDay(d.product_dispatched_at)}` : "not received yet"],
+              ["Goes back", d.return_product ? (d.returned_at ? `↩ sent back ${fmtDay(d.returned_at)}` : "↩ yes — not sent yet") : ""],
+              ["Other deliverables", v.deliverables.filter(x => x.kind === "other").map(x => `${x.done ? "✅" : "☐"} ${x.label}`).join("\n")],
+              ["Products they send", v.items.map(i => `${i.name || "Product"}${i.worth ? " · " + rupees(i.worth) : ""}`).join("\n")],
+              ["Contacts", v.contacts.map(c => [c.name, c.role, c.phone, c.email].filter(Boolean).join(" · ")).join("\n")], ["Media kit", d.show_in_kit ? `Shown${d.kit_views ? " · ▶ " + d.kit_views : ""}` : "Hidden"],
+              ["Their message", d.message], ["Our notes", d.notes]]} />}
+        </Card>
+        <DealMoney v={v} />
+        <DealTerms v={v} />
+      </div>
+      <div className="stack"><History entity={`deal:${d.id}`} lines={v.history} note="Includes everything that happened on its content." /></div>
+    </div>
+  </Page>;
+}
+
+function DealContent({ v }: { v: DealView }) {
+  const add = (kind: Kind) => api("POST", "/concepts", { deal_id: v.deal.id, kind, title: `${v.brand.name} · ${KIND[kind].split(" ")[1]} ${v.concepts.filter(c => c.kind === kind).length + 1}` });
+  const quick = (c: Concept) => {
+    if (c.status === "posted" || c.status === "dropped") return null;
+    const order = ["idea", "planned", "to_shoot", "shot", "in_review", "approved"], at = order.indexOf(c.status);
+    const next = (c.kind === "story" ? [] : v.deal.requires_approval ? ["shot", "in_review", "approved"] : ["shot"]).filter(s => order.indexOf(s) > at)[0];
+    return <>{next && <Act run={() => api("POST", `/concepts/${c.id}/move`, { to: next })} done={MOVE_BTN[next as keyof typeof MOVE_BTN]}>{MOVE_BTN[next as keyof typeof MOVE_BTN]}</Act>}<Link to={`/content/${c.id}?post=1`} className="btn">✅ Posted…</Link></>;
+  };
+  return <Card title={<>Content <span className="muted small">{v.concepts.filter(c => c.status === "posted").length} / {v.concepts.filter(c => c.status !== "dropped").length} posted</span></>}
+    right={<div className="row"><Act run={() => add("reel")}>+ Reel</Act><Act run={() => add("post")}>+ Post</Act><Act run={() => add("story")}>+ Story</Act></div>}>
+    {v.concepts.length ? <div className="list">{v.concepts.map(c => <div key={c.id} className="item">
+      <Link to={`/content/${c.id}`} style={{ color: "inherit", textDecoration: "none", flex: 1, minWidth: 0 }}><span className="main-t">{KIND[c.kind].split(" ")[0]} {c.title.replace(/^.*? · /, "")}</span><br />
+        <span className="sub">{c.post_on ? `📅 ${c.status === "posted" ? "posted" : "post"} ${fmtDay(c.post_on)}` : "no date"}{c.reel_url ? " · " : ""}{c.reel_url && <Ext href={c.reel_url}>Instagram ↗</Ext>}</span></Link>
+      <span className="row">{quick(c)}<ConceptPill s={c.status} /></span></div>)}</div>
+      : <Empty>Nothing yet. Confirming the deal adds one piece per owed reel / post / story.</Empty>}
+  </Card>;
+}
+
+function DealMoney({ v }: { v: DealView }) {
+  const [ref, setRef] = useState(""), [aff, setAff] = useState({ amount: "", label: "Affiliate commission" });
+  const lines = v.earnings.filter(e => e.status !== "cancelled");
+  return <Card title={<>Money <span className="muted small">{rupees(lines.reduce((t, e) => t + e.amount, 0))}</span></>}>
+    {lines.length ? <table className="table"><tbody>{lines.map(e => <tr key={e.id}>
+      <td>{e.source === "fee" ? "💼 Fee" : e.source === "product" ? `📦 ${e.label}` : `💰 ${e.label || e.source}`}</td><td><b>{rupees(e.amount)}</b></td>
+      <td>{e.status === "received" ? <span className="muted">✅ received {fmtDay(e.received_at)}{e.ref ? ` · ${e.ref}` : ""}</span> : <span className="row">
+        <input placeholder="UPI / bank ref" value={ref} onChange={x => setRef(x.target.value)} style={{ width: 140 }} />
+        <Act className="ok" run={() => api("POST", `/earnings/${e.id}/receive`, { ref: ref || null })} done="💸 Payment received">Received</Act></span>}</td></tr>)}</tbody></table>
+      : <p className="muted">{v.deal.fee ? "The fee shows here once the deal is confirmed." : "Barter — product worth shows here once it's received."}</p>}
+    {v.deal.affiliate_pct != null && <div className="row"><input placeholder="Affiliate amount ₹" inputMode="numeric" value={aff.amount} onChange={e => setAff({ ...aff, amount: e.target.value })} style={{ width: 160 }} />
+      <input value={aff.label} onChange={e => setAff({ ...aff, label: e.target.value })} style={{ flex: 1 }} />
+      <Act run={async () => { await api("POST", "/earnings", { source: "affiliate", amount: Number(aff.amount.replace(/[^\d]/g, "")) || 0, label: aff.label, earned_on: new Date().toISOString().slice(0, 10), deal_id: v.deal.id }); setAff({ ...aff, amount: "" }); }} done="Added">+ Affiliate</Act></div>}
+  </Card>;
+}
+
+function DealTerms({ v }: { v: DealView }) {
+  const toast = useToast(); const [link, setLink] = useState("");
+  const active = v.agreements.find(a => a.active);
+  const url = (t: string) => `https://shubhkaprateek.com/terms?t=${t}`;
+  return <Card title="Terms" right={<Act run={async () => { const r = await api("POST", `/agreements/deal/${v.deal.id}`, {}); setLink(r.url); await navigator.clipboard?.writeText(r.url).catch(() => {}); }} done="🔗 Link made + copied">{active ? "New link" : "Make terms link"}</Act>}>
+    {v.agreements.length ? v.agreements.map(a => <p key={a.id} className="small" style={{ margin: 0 }}>{a.signed_at ? `✅ Signed by ${a.signed_name} · ${fmtDay(a.signed_at, true)}` : a.active ? <>🕓 Sent {fmtDay(a.created_at)} — not signed yet · <button className="ghost" onClick={() => { navigator.clipboard?.writeText(url(a.token)); toast("Copied"); }}>Copy link</button></> : `Expired link (${fmtDay(a.created_at)})`}</p>)
+      : <p className="muted small">Uses the terms template from Settings, filled in from this deal.</p>}
+    {link && <p className="small"><Ext href={link} /></p>}
+  </Card>;
+}
+

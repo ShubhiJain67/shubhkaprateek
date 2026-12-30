@@ -11,6 +11,7 @@
 <meta property="og:description" content="Every gift, gadget and outfit from our reels — in one place 💛">
 <meta property="og:image" content="https://shubhkaprateek.com/assets/og-image.jpg">
 <meta name="twitter:card" content="summary_large_image">
+<script src="/assets/js/config.js"></script>
 <script>
   // Links that look like ours but have no page (yet) → open them in the app, which shows the reel/product if it
   // exists (e.g. the bot added it a minute ago) and fixes the address to /reel/CODE or /product/ID
@@ -34,7 +35,7 @@
   (function () {
     var m = location.pathname.match(/^\/go\/([a-z0-9-]*[a-z-][a-z0-9-]*)\/?$/i); if (!m) return;
     document.documentElement.className = "going"; window.SKP_OPENING = true;
-    location.replace("https://shubhkaprateek-bot.shubhkaprateek.workers.dev/out/" + m[1].toLowerCase() + location.search);
+    location.replace("https://skp-api.shubhkaprateek.workers.dev/go/" + m[1].toLowerCase() + location.search);
   })();
 </script>
 <script>
@@ -50,9 +51,9 @@
     var withData = function (fn) {
       var used = false, fallback = function () { if (used) return; used = true;
         var s = document.createElement("script"); s.src = "/assets/js/data.js"; s.onerror = function () { go("/product/" + id); };
-        s.onload = function () { fn(window.SKP_SNAPSHOT || {}); }; document.head.appendChild(s); };
+        s.onload = function () { fn(window.SKP_SNAPSHOT ? window.SKP_SITE_VIEW(window.SKP_SNAPSHOT) : {}); }; document.head.appendChild(s); };
       var t = setTimeout(fallback, 2500);
-      fetch("https://shubhkaprateek-bot.shubhkaprateek.workers.dev/data").then(function (r) { if (!r.ok) throw 0; return r.json(); })
+      fetch(window.SKP_API + "/public/site").then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(window.SKP_SITE_VIEW)
         .then(function (d) { if (used) return; used = true; clearTimeout(t); fn(d); }).catch(function () { clearTimeout(t); fallback(); });
     };
     withData(function (d) {

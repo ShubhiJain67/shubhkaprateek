@@ -1,27 +1,25 @@
-# Usage:  make ship m="Your commit message"
-#   1. saves (commits) your changes   2. pulls what the bot added on GitHub
-#   3. builds assets/js/data.js from data/ (after the pull, so it includes the bot's changes —
-#      if the bot changed data at the same moment, the clash in the built files is fixed automatically)
-#   4. pushes to GitHub (site updates in ~1 min)   5. deploys the bot (the dashboard's back end)
-# The steps are joined with `\` into ONE command, so the single `cd` at the top applies to all of them
-# (make runs each separate line in its own shell). `&&` stops at the first step that fails.
-.PHONY: ship deploy-bot
+# Usage:  make ship m="What you changed"
+#   1. saves (commits) your changes   2. pulls   3. builds the dashboard (v2/admin → admin/) and the site's data copy
+#   4. pushes to GitHub (site updates in ~1 min)   5. deploys the API (v2/api) to Cloudflare
+# One command joined with `\`, so the single `cd` at the top applies to every step; `&&` stops at the first failure.
+.PHONY: ship deploy-api test
 
 ship:
 	@test -n "$(m)" || { echo "Add a message:  make ship m=\"What you changed\""; exit 1; }
 	cd ~/Desktop/shubhkaprateek && \
 	git add -A && \
 	{ git diff --cached --quiet && echo "Nothing new to commit — just syncing." || git commit -m "$(m)"; } && \
-	{ git pull --no-rebase --no-edit || { \
-	    if git diff --name-only --diff-filter=U | grep -qvE '^(index\.html|404\.html|assets/js/data\.js)$$'; then echo "❌ Conflict in a file you edited — fix it (or ask Claude), then run make ship again"; exit 1; fi; \
-	    echo "↻ Bot changed data at the same time: rebuilding from both versions"; \
-	    git diff --name-only --diff-filter=U | xargs git checkout --ours -- ; }; } && \
+	git pull --no-rebase --no-edit && \
+	(cd v2/admin && npm ci --silent && npm run build --silent) && \
+	(cd v2/api && npm ci --silent && npx tsc --noEmit && npx wrangler deploy) && \
 	node tools/build.mjs && \
 	git add -A && \
-	{ git diff --cached --quiet || git commit --no-edit -m "Build latest data into the page"; } && \
+	{ git diff --cached --quiet || git commit --no-edit -m "Build dashboard + site data"; } && \
 	git push && \
-	cd bot && npx --yes wrangler@4 deploy && \
-	echo "✅ Done. Site updates in about a minute; the bot is live now."
+	echo "✅ Done. Site updates in about a minute; the API is live now."
 
-deploy-bot:
-	cd ~/Desktop/shubhkaprateek/bot && npx --yes wrangler@4 deploy
+deploy-api:
+	cd ~/Desktop/shubhkaprateek/v2/api && npm ci --silent && npx tsc --noEmit && npx wrangler deploy
+
+test:
+	cd ~/Desktop/shubhkaprateek/v2/api && npm ci --silent && npm test && node --test test/api.test.mjs

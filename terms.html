@@ -70,6 +70,7 @@ footer{text-align:center;color:var(--muted);font-size:12.5px;margin-top:30px}
 <div class="bar" id="bar"></div>
 <header class="top"><div class="in"><a class="logo" href="/">ShubhKa<span>Prateek</span></a><span class="tag" id="tag"><i></i>Private · Collaboration terms</span></div></header>
 <main id="app"><div class="state"><div class="skel" style="width:60%;margin:0 auto 18px;height:22px"></div><div class="skel"></div><div class="skel" style="width:80%"></div></div></main>
+<script src="/assets/js/config.js"></script>
 <script>
 (()=>{
  const app=document.getElementById('app'), token=new URLSearchParams(location.search).get('t')||'';
@@ -95,11 +96,10 @@ footer{text-align:center;color:var(--muted);font-size:12.5px;margin-top:30px}
  const state=(h,p)=>{app.innerHTML=`<div class="state"><h1 class="serif">${h}</h1><p>${p}</p></div>`};
 
  async function run(){
-   if(!/^[A-Za-z0-9_-]{40,60}$/.test(token))throw Error('This terms link is invalid or expired.');
-   const site=await fetch('/data/site.json',{cache:'no-store'}).then(r=>r.json()), bot=(site.site||{}).reportApi;
-   if(!bot)throw Error('The terms service is unavailable. Please contact ShubhKaPrateek.');
-   const call=async body=>{const r=await fetch(bot+'/terms/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,token})});const j=await r.json();if(!r.ok)throw Error(j.error||'Something went wrong.');return j};
-   const data=(await call({action:'view'})).agreement, snap=JSON.parse(data.snapshot||'{}');
+   if(!/^[A-Za-z0-9_-]{20,80}$/.test(token))throw Error('This terms link is invalid or expired.');
+   const base=SKP_API+'/public/terms/'+encodeURIComponent(token);
+   const call=async(path,body)=>{const r=await fetch(base+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(r.status===404?'This terms link is invalid or expired.':j.error||'Something went wrong.');return j};
+   const t=await call(''), data={terms:t.terms,signed_at:t.signed&&t.signed.at,signed_name:t.signed&&t.signed.name}, snap={brand:t.brand,package:t.project,deal_type:t.deal_type,price:t.fee,payment:t.payment};
    const doc=parse(data.terms);
    // summary lines in the text ("Brand: …") are already shown as chips — keep only the rest of the intro
    const intro=doc.intro.filter(l=>!/^(brand|project|agreed fee|fee|fees)\s*:/i.test(l));
@@ -134,8 +134,8 @@ footer{text-align:center;color:var(--muted);font-size:12.5px;margin-top:30px}
    const sig=document.getElementById('sig'),btn=form.querySelector('button'),upd=()=>{sig.textContent=form.name.value.trim();btn.disabled=!(form.name.value.trim()&&form.agree.checked)};
    form.name.oninput=upd;form.agree.onchange=upd;
    form.onsubmit=async ev=>{ev.preventDefault();const msg=document.getElementById('message');btn.disabled=true;btn.textContent='Signing…';msg.className='msg';msg.textContent='Submitting…';
-     try{const f=new FormData(form),res=await call({action:'sign',name:f.get('name'),agree:f.get('agree')==='on'});
-       document.getElementById('sign').outerHTML=signedBox(res.signedName,res.signedAt);document.getElementById('tag').className='tag ok';document.getElementById('tag').innerHTML='<i></i>Signed';
+     try{const f=new FormData(form),res=await call('/sign',{name:f.get('name'),agree:f.get('agree')==='on'});
+       document.getElementById('sign').outerHTML=signedBox(res.signed.name,res.signed.at);document.getElementById('tag').className='tag ok';document.getElementById('tag').innerHTML='<i></i>Signed';
        document.getElementById('sign').scrollIntoView({behavior:'smooth',block:'center'});}
      catch(e){msg.textContent=e.message;msg.className='msg err';btn.textContent='Sign & submit';upd()}};
  }

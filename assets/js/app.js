@@ -1,11 +1,7 @@
 // ShubhKaPrateek — site logic.
-// Reads the files in data/ and renders: All products, Shop by reel, category tabs,
-// search, lazy loading, hamburger menu, variations and the "Can't find something?" form.
-//
-//   data/site.json        site title/tagline/Instagram + contact form settings
-//   data/categories.json  category tabs (id, name, emoji)
-//   data/products.json    every product ONCE: id, name, category, variants (link + photo)
-//   data/reels.json       every reel: link, title, cover, and the ids of its products
+// Reads the API's GET /public/site (via assets/js/config.js → SKP_SITE_VIEW) and renders: All products, Shop by reel,
+// category tabs, search, lazy loading, hamburger menu, variations and the "Can't find something?" form.
+// Edit products, reels, categories and site settings in the dashboard (/admin).
 
 (async function () {
   const PAGE = { reels: 9, products: 12 }; // cards added per batch while scrolling
@@ -17,9 +13,8 @@
   // 2) The live data (from the database, through the bot) is checked in the background (started in index.html); if
   //    it's newer — e.g. you just added a reel in the dashboard — remember it for this visit and reload once to show it.
   // 3) No built-in copy (older cached page)? Wait for the live files, with a timeout + one retry.
-  // the live data comes from the database through the bot (GET /data) — same shape as the old data/*.json files
-  const BOT = window.SKP_BOT || "https://shubhkaprateek-bot.shubhkaprateek.workers.dev";
-  const fetchAll = () => fetch(BOT + "/data", { cache: "no-cache" }).then(r => { if (!r.ok) throw new Error("data " + r.status); return r.json(); });
+  // the live data comes from the API (GET /public/site), turned into what this page renders by SKP_SITE_VIEW (assets/js/config.js)
+  const fetchAll = () => fetch(window.SKP_API + "/public/site", { cache: "no-cache" }).then(r => { if (!r.ok) throw new Error("data " + r.status); return r.json(); }).then(window.SKP_SITE_VIEW);
   const timeout = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("timed out")), ms))]);
   const readJSON = get => { try { return JSON.parse(get() || "null"); } catch { return null; } };
   const fresh = window.SKP_FRESH || fetchAll();
@@ -28,7 +23,7 @@
   const remember = d => { try { sessionStorage.setItem("skp-fresh", JSON.stringify(d)); } catch {} };
   let raw = readJSON(() => sessionStorage.getItem("skp-fresh"));
   if (!raw) raw = await timeout(fresh, 1500).then(d => (remember(d), d)).catch(() => null);
-  if (!raw) raw = window.SKP_SNAPSHOT || null;
+  if (!raw) raw = window.SKP_SNAPSHOT ? window.SKP_SITE_VIEW(window.SKP_SNAPSHOT) : null;
   if (raw) {
     fresh.then(d => { if (JSON.stringify(d) !== JSON.stringify(raw)) remember(d); }).catch(() => {});
   } else {
@@ -180,7 +175,7 @@
     ? `${fallback}<img class="lazy-img" data-src="${esc(sized(p.image, px))}" alt="" decoding="async" referrerpolicy="no-referrer" onload="this.classList.add('loaded')" onerror="this.remove()">`
     : fallback;
 
-  // ---------- Analytics (Umami — free, no cookies): turned on by "umamiWebsiteId" in data/site.json ----------
+  // ---------- Analytics (Umami — free, no cookies): turned on by "umamiWebsiteId" (dashboard → Settings → Website) ----------
   // Page views (incl. which /reel/… or /product/… page) are counted automatically; the events below add what matters
   // for affiliate income: Buy clicks per product + store, searches, and "Can't find something?" use.
   // events that happen before Umami has finished loading wait in a queue
@@ -194,7 +189,7 @@
     s.onload = () => { while (pending.length) track(...pending.shift()); };
     document.head.appendChild(s);
   }
-  // Our own free click counter (the bot's Cloudflare database) — feeds the brand pages (/brand/…).
+  // Our own free click counter (the API's database) — feeds the brand pages (/brand/…).
   // Counts per product: Buy clicks on its product page ("buy_page"), Buy clicks anywhere else ("buy"), product/reel
   // page views ("view"); /go/<id> link clicks ("go") are counted by 404.html. ?from=… is kept for the visit.
   const hitFrom = (new URLSearchParams(location.search).get("from") || "").trim().slice(0, 40);
@@ -265,7 +260,7 @@
     });
   }
 
-  // ---------- Featured tile(s) on the landing page — ids in data/site.json → "featured" (set from the dashboard: ⭐ on Products) ----------
+  // ---------- Featured tile(s) on the landing page — set in the dashboard (Settings → Featured) ----------
   // Up to 2 products: both shown at once (stacked on phones, side by side on big screens).
   const MAX_FEATURED = 2;
   const featuredList = () => [].concat(site.featured || []).map(id => pmap.get(String(id))).filter(Boolean).slice(0, MAX_FEATURED);
@@ -737,7 +732,7 @@
   // ---------- Product page: /product/<id> — photo, options, every reel it's in, similar products ----------
   const productById = id => [...pmap.values()].find(p => String(p.id) === String(id));
   // "More in …" rails on a product page, in this order (each one only if it has something to show):
-  //   1) same character — names listed in data/site.json → "characters" (e.g. "More in Hulk")
+  //   1) same character — names in Settings → Website → "characters" (e.g. "More in Hulk")
   //   2) same sub-category (e.g. "More in Comforters & Blankets")
   //   3) same theme (e.g. "More in Marvel")
   // A product appears in only one rail (the first that fits).

@@ -1,0 +1,26 @@
+# ShubhKaPrateek v2 API. Runs next to the old bot until the switch (see ../DESIGN.md → Cutover).
+name = "skp-api"
+main = "src/index.ts"
+account_id = "02444c1df471cf35375ccc29d2ee0be0"   # same account as bot/wrangler.toml
+compatibility_date = "2025-06-01"
+
+[vars]
+SITE_URL = "https://shubhkaprateek.com"
+
+# the new database — create once:  npx wrangler d1 create skp   (then paste its id here)
+[[d1_databases]]
+binding = "DB"
+database_name = "skp"
+database_id = "6e27b8ec-9eb7-48e9-94b6-fb094d17bf49"
+migrations_dir = "migrations"
+
+# the old database, read only by the one-time migration (same id as bot/wrangler.toml)
+[[d1_databases]]
+binding = "LEGACY"
+database_name = "skp-stats"
+database_id = "751c2e42-6da7-4340-b1c8-df8866bcbd59"
+
+# cache for the public endpoints (the KV namespace the old bot used)
+[[kv_namespaces]]
+binding = "CACHE"
+id = "cc3ed0c7ca624ba3a93a9ecdef1bba4a"

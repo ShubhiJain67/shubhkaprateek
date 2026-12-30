@@ -24,12 +24,12 @@
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap"></noscript>
 <link rel="stylesheet" href="/assets/css/styles.css?v=1798621928">
+<script src="/assets/js/config.js"></script>
 <script>
-  // Ask the database for the latest products/reels straight away (in the background, through the bot). The page itself
-  // shows the copy built into /assets/js/data.js (by `make ship`) instantly, and switches to the live one if it's newer —
-  // so anything added in the dashboard shows up without a deployment. If the bot is down, the built-in copy stays.
-  window.SKP_BOT = "https://shubhkaprateek-bot.shubhkaprateek.workers.dev";
-  window.SKP_FRESH = fetch(window.SKP_BOT + "/data", { cache: "no-cache" }).then(r => { if (!r.ok) throw new Error("data " + r.status); return r.json(); });
+  // Ask the API for the latest products/reels straight away (in the background). The page shows the copy built into
+  // /assets/js/data.js (by `make ship`) instantly, and switches to the live one if it's newer — so anything added in the
+  // dashboard shows up without a deployment. If the API is down, the built-in copy stays.
+  window.SKP_FRESH = fetch(window.SKP_API + "/public/site", { cache: "no-cache" }).then(r => { if (!r.ok) throw new Error("data " + r.status); return r.json(); }).then(window.SKP_SITE_VIEW);
   window.SKP_FRESH.catch(() => {});
 </script>
 </head>

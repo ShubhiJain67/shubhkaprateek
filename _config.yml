@@ -1,9 +1,8 @@
 # GitHub Pages settings for shubhkaprateek.com
 # Everything in this repo is served as-is EXCEPT the files below, which are for you, not visitors:
-#   bot/       the dashboard's back end (runs on Cloudflare, not on this website) — incl. bot/brands.json (brand page numbers)
-#   Makefile, README.md, .venv
+#   v2/  the API (runs on Cloudflare) + the dashboard's source (built into admin/ by make ship)
 exclude:
-  - bot
+  - v2
   - tools
   - Makefile
   - README.md

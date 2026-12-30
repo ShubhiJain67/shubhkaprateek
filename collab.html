@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ShubhKaPrateek — Media kit</title>
+<script src="/assets/js/config.js"></script>
 <script>if (/^\/collab/.test(location.pathname)) document.title = "ShubhKaPrateek — Collab packages"; else if (/^\/ugc/.test(location.pathname)) document.title = "ShubhKaPrateek — UGC packages";</script>
 <meta name="color-scheme" content="light dark">
 <!-- Media kit for brands — not linked from the site, kept out of Google. Two links, one page:
@@ -11,7 +12,7 @@
        shubhkaprateek.com/collab    → the same media kit + collaboration packages, barter and prices
        shubhkaprateek.com/ugc       → UGC rate card: videos we make for the brand to post (portfolio.json → ugc)
      collab.html and ugc.html are copies of this file made by tools/build.mjs (make ship) — only edit mediakit.html.
-     Old /portfolio links redirect to /mediakit. Everything comes from data/portfolio.json (empty values are hidden). -->
+     Old /portfolio links redirect to /mediakit. Everything comes from the API (GET /public/mediakit; empty values are hidden). -->
 <meta name="robots" content="noindex, nofollow">
 <meta property="og:title" content="ShubhKaPrateek — Media kit">
 <meta property="og:description" content="Couple creators · daily reels · collabs & UGC">
@@ -125,10 +126,10 @@
   const UGC = /^\/ugc/.test(location.pathname);                  // /ugc: the UGC rate card (content for the brand's own page / ads)
   const RATES = UGC || /^\/collab/.test(location.pathname);   // /collab + /ugc show packages + prices; /mediakit doesn't
   // everything comes live from the database (edited in the dashboard → Media kit) through the bot;
-  // data/portfolio.json is the backup copy (written by make ship), used only if the bot can't be reached
+  // data/mediakit.json is the backup copy (written by make ship), used only if the API can't be reached
   let k = null;
-  try { const r = await fetch("https://shubhkaprateek-bot.shubhkaprateek.workers.dev/kit", { cache: "no-cache", signal: AbortSignal.timeout(5000) }); const j = await r.json(); if (j && j.tagline !== undefined) k = j; } catch {}
-  if (!k) try { k = await (await fetch("/data/portfolio.json", { cache: "no-cache" })).json(); }
+  try { const r = await fetch(SKP_API + "/public/mediakit", { cache: "no-cache", signal: AbortSignal.timeout(5000) }); if (r.ok) k = SKP_KIT_VIEW(await r.json()); } catch {}
+  if (!k) try { k = SKP_KIT_VIEW(await (await fetch("/data/mediakit.json", { cache: "no-cache" })).json()); }
   catch { main.innerHTML = `<p class="empty">Couldn't load — <a href="">try again</a>.</p>`; return; }
   const u = k.ugc || {};
   const c = k.contact || {}, ig = has(c.instagram) ? `https://www.instagram.com/${c.instagram}/` : "";
@@ -247,10 +248,11 @@
   });
 
   // Enquiry → saved in our database (shows up in the dashboard: shubhkaprateek.com/admin) through the bot
-  // (data/site.json → site.reportApi), plus an email copy through the form service (contact.formKey).
+  // (the API's POST /public/enquiry), plus an email copy through the form service (contact.formKey).
   // If both fail, it opens an email instead.
   let formKey = "", bot = "";
-  fetch("/data/site.json").then(r => r.json()).then(j => { formKey = (j.contact || {}).formKey || ""; bot = (j.site || {}).reportApi || ""; }).catch(() => {});
+  bot = SKP_API + "/public";
+  fetch(SKP_API + "/public/site").then(r => r.json()).then(j => { formKey = ((j.site || {}).contact || {}).formKey || ""; }).catch(() => {});
   const $ = id => document.getElementById(id), status = (t, ok) => { $("enq-status").textContent = t; $("enq-status").className = "enq-status " + (ok ? "ok" : "bad"); };
   if ($("enq")) $("enq").addEventListener("submit", async e => {
     e.preventDefault();
