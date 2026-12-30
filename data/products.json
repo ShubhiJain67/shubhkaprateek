@@ -35,7 +35,7 @@
   {
     "id": 10,
     "name": "Coloring blanket",
-    "brand": "Storegenie",
+    "brand": "Store Genie",
     "category": [
       "bedding",
       "diy",
@@ -138,7 +138,7 @@
   {
     "id": 21,
     "name": "Superhero Jigsaw Puzzle",
-    "brand": "Wonderbox",
+    "brand": "Wondrbox",
     "category": [
       "board-games",
       "date-night"
@@ -568,7 +568,7 @@
   {
     "id": 47,
     "name": "Automatic card dealer + shuffler",
-    "brand": "Tipsytap",
+    "brand": "Tipsy Tap",
     "category": [
       "game-gadgets",
       "electronics",
@@ -586,7 +586,7 @@
   {
     "id": 48,
     "name": "Queaky",
-    "brand": "Blix",
+    "brand": "Blix Education",
     "category": [
       "game-gadgets",
       "electronics",
@@ -603,7 +603,7 @@
   {
     "id": 49,
     "name": "Flower Bubble Machine",
-    "brand": "Samvardhan Mart",
+    "brand": "Samvardhan Hub",
     "category": [
       "outdoor-play",
       "quirky",
@@ -671,7 +671,7 @@
   {
     "id": 53,
     "name": "3-in-1 Paint Brush Cleaner",
-    "brand": "Samvardhan Mart",
+    "brand": "Samvardhan Hub",
     "category": [
       "diy"
     ],
@@ -686,7 +686,7 @@
   {
     "id": 54,
     "name": "Wooden Tool Kit Set",
-    "brand": "Samvardhan Mart",
+    "brand": "Samvardhan Hub",
     "category": [
       "toys",
       "building-sets"

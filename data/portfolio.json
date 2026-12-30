@@ -47,28 +47,28 @@
     }
   ],
   "brandOrder": [
-    "HIM",
+    "Handsome Indian Man",
+    "Digitek",
     "Perfora",
+    "Legend of Toys",
     "Play Retro",
     "SleepyHead",
-    "Blix",
+    "Blix Education",
     "Apex Light",
     "Tac Tow",
     "Eazy Arts",
-    "WonderBox",
-    "Tipsytap",
-    "Samvardhan Mart",
+    "Ocean Bloom Books",
+    "Wondrbox",
+    "Tipsy Tap",
+    "Samvardhan Hub",
     "Jellico",
     "Quackapo",
     "Toujoo",
-    "Storegenie",
+    "Store Genie",
     "Brickadda",
-    "Digitek",
     "Odd Giraffe",
-    "Ocean Bloom Books",
     "Foundation Gift",
     "Little Chitti",
-    "Legend of Toys",
     "KartDriftz"
   ],
   "bestReels": [
@@ -299,6 +299,12 @@
   ],
   "brandCollabs": [
     {
+      "brand": "Digitek",
+      "code": "DhUthK-SaPn",
+      "views": "",
+      "cover": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/cover-DhUthK-SaPn.jpg"
+    },
+    {
       "brand": "Ocean Bloom Books",
       "code": "DhkFlhTy6kR",
       "views": "",
@@ -317,7 +323,7 @@
       "cover": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/cover-DgFaKMfyKZL.jpg"
     },
     {
-      "brand": "HIM",
+      "brand": "Handsome Indian Man",
       "code": "Df1gfvJyBq0",
       "views": "",
       "cover": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/cover-Df1gfvJyBq0.jpg"
@@ -365,34 +371,34 @@
       "cover": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/cover-DftW3p_SFfL.jpg"
     },
     {
-      "brand": "Samvardhan Mart",
+      "brand": "Samvardhan Hub",
       "code": "Dfjmf_VyOoC",
       "views": "",
       "cover": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/cover-Dfjmf_VyOoC.jpg"
     },
     {
-      "brand": "Samvardhan Mart",
+      "brand": "Samvardhan Hub",
       "code": "DfY16M7Sv3W",
       "views": "",
       "cover": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/cover-DfY16M7Sv3W.jpg"
     },
     {
-      "brand": "Samvardhan Mart",
+      "brand": "Samvardhan Hub",
       "code": "DfJSWTLSvaV",
       "views": ""
     },
     {
-      "brand": "Blix",
+      "brand": "Blix Education",
       "code": "DfHN_zDSN5X",
       "views": ""
     },
     {
-      "brand": "Tipsytap",
+      "brand": "Tipsy Tap",
       "code": "De8uBTrSgB9",
       "views": ""
     },
     {
-      "brand": "Tipsytap",
+      "brand": "Tipsy Tap",
       "code": "De6a84ayKwv",
       "views": ""
     },
@@ -412,7 +418,7 @@
       "views": ""
     },
     {
-      "brand": "WonderBox",
+      "brand": "Wondrbox",
       "code": "DdxwWwSSS8q",
       "views": ""
     },
@@ -422,7 +428,7 @@
       "views": ""
     },
     {
-      "brand": "Storegenie",
+      "brand": "Store Genie",
       "code": "DdWmp5fyKvb",
       "views": ""
     },
@@ -433,6 +439,11 @@
     }
   ],
   "brands": [
+    {
+      "name": "Digitek",
+      "link": "https://www.instagram.com/digitekofficial/",
+      "logo": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/logo-digitek-my9x0f4y.jpg"
+    },
     {
       "name": "Ocean Bloom Books",
       "link": "https://www.instagram.com/oceanbloombooks/",
@@ -449,7 +460,7 @@
       "logo": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/logo-apex-light-my8bb6yv.jpg"
     },
     {
-      "name": "HIM",
+      "name": "Handsome Indian Man",
       "link": "",
       "logo": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/logo-him-my8b9w2f.jpg"
     },
@@ -484,17 +495,17 @@
       "logo": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/logo-perfora-my8bafbs.jpg"
     },
     {
-      "name": "Samvardhan Mart",
+      "name": "Samvardhan Hub",
       "link": "https://www.instagram.com/samvardhan_mart/",
       "logo": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/logo-samvardhan-mart-my8bba8v.jpg"
     },
     {
-      "name": "Blix",
+      "name": "Blix Education",
       "link": "https://www.instagram.com/blix.robotix/",
       "logo": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/logo-blix-my8b7ux5.jpg"
     },
     {
-      "name": "Tipsytap",
+      "name": "Tipsy Tap",
       "link": "https://www.instagram.com/tipsytap.co/",
       "logo": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/logo-tipsytap-my8bbd5o.jpg"
     },
@@ -509,12 +520,12 @@
       "logo": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/logo-brickadda-my8baldn.jpg"
     },
     {
-      "name": "WonderBox",
+      "name": "Wondrbox",
       "link": "https://www.instagram.com/thewondrbox/",
       "logo": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/logo-wonderbox-my8bargf.jpg"
     },
     {
-      "name": "Storegenie",
+      "name": "Store Genie",
       "link": "https://www.instagram.com/storegenie.trends/",
       "logo": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/logo-storegenie-my8ba2o8.jpg"
     },
@@ -541,7 +552,7 @@
       "logo": ""
     },
     {
-      "name": "Samvardhan Mart",
+      "name": "Samvardhan Hub",
       "link": "https://www.instagram.com/samvardhan_mart/",
       "logo": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/logo-samvardhan-mart-my8bba8v.jpg"
     }
