@@ -3,7 +3,7 @@ import { z } from "zod";
 import { router } from "../app.ts";
 import { Db, now, slugify } from "../lib/db.ts";
 import { AppError, body, idParam, notFound, opt, zDay, zText } from "../lib/http.ts";
-import { bustPublic, dropMedia, logEvent, mediaUrl, putMedia } from "../lib/core.ts";
+import { bustPublic, dropMedia, logEvent, mediaUrl, putMedia, saveImageFromUrl } from "../lib/core.ts";
 
 export interface BrandRow {
   id: number; slug: string; name: string; number: string | null; instagram: string | null; website: string | null; ad_library: string | null;
@@ -62,10 +62,10 @@ export const brands = router()
     await db.update("brands", id, { ...v, updated_at: now() });
     await bustPublic(c.env); return c.json(shapeBrand((await db.first<BrandRow>("SELECT * FROM brands WHERE id = ?", id))!));
   })
-  .post("/:id/logo", async c => {   // {data: dataURL} or {remove: true}
-    const id = idParam(c), v = await body(c, z.object({ data: z.string().optional(), remove: z.boolean().optional() })), db = c.var.db;
+  .post("/:id/logo", async c => {   // {data: dataURL} | {url: image link — fetched by the server, e.g. an Instagram profile picture} | {remove: true}
+    const id = idParam(c), v = await body(c, z.object({ data: z.string().optional(), url: z.string().url().optional(), remove: z.boolean().optional() })), db = c.var.db;
     const b = await db.first<BrandRow>("SELECT * FROM brands WHERE id = ?", id); if (!b) throw notFound("Brand");
-    const key = v.remove ? null : await putMedia(db, v.data || "", `logo-${b.slug}`);
+    const key = v.remove ? null : v.url ? (await saveImageFromUrl(db, v.url, `logo-${b.slug}`)).slice(7) : await putMedia(db, v.data || "", `logo-${b.slug}`);
     await db.update("brands", id, { logo_key: key, updated_at: now() }); await dropMedia(db, b.logo_key);
     await bustPublic(c.env); return c.json({ logo: mediaUrl(key) });
   })

@@ -60,5 +60,7 @@ function BrandForm({ b, onDone }: { b: Brand; onDone: () => void }) {
     <div className="row"><button className="main">Save</button><button type="button" onClick={onDone}>Cancel</button>
       <label className="btn">🖼 {b.logo ? "Change logo" : "Upload logo"}<input type="file" accept="image/*" hidden onChange={async e => { const fl = e.target.files?.[0]; if (!fl) return; try { await api("POST", `/brands/${b.id}/logo`, { data: await fileToData(fl, { maxSide: 400 }) }); toast("Logo saved"); } catch (x: any) { toast("⚠ " + x.message); } }} /></label>
       {b.logo && <Act run={() => api("POST", `/brands/${b.id}/logo`, { remove: true })} done="Logo removed">Remove logo</Act>}</div>
+    <div className="row"><input id="logourl" placeholder="…or paste an image link (e.g. right-click their Instagram picture → Copy image address)" style={{ flex: 1 }} />
+      <Act run={async () => { const url = (document.getElementById("logourl") as HTMLInputElement).value.trim(); if (!url) throw new Error("Paste the image link first"); await api("POST", `/brands/${b.id}/logo`, { url }); }} done="Logo saved">Use link</Act></div>
   </form>;
 }

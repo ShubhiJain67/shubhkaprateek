@@ -90,14 +90,27 @@ export const earnings = router()
     if (e.source === "fee" && "amount" in v) throw new AppError("Change the fee on the deal", 409);
     await db.update("earnings", id, { ...v, updated_at: now() }); return c.json(await db.first("SELECT * FROM earnings WHERE id = ?", id));
   })
-  .post("/:id/receive", async c => {   // {at, ref} — money landed
-    const id = idParam(c), v = await body(c, z.object({ at: zMoment.optional(), ref: opt(zText(120)), notes: opt(zText(2000)) })), db = c.var.db;
-    const e = await db.first<{ deal_id: number | null; amount: number; label: string | null }>("SELECT deal_id, amount, label FROM earnings WHERE id = ?", id); if (!e) throw notFound("Earning");
-    await db.update("earnings", id, { status: "received", received_at: v.at ?? now(), ref: v.ref ?? null, ...(v.notes ? { notes: v.notes } : {}), updated_at: now() });
-    if (e.deal_id) await logEvent(db, { on: { type: "deal", id: e.deal_id }, at: v.at ?? now(), text: `💸 Payment received · ₹${e.amount.toLocaleString("en-IN")}${v.ref ? " · " + v.ref : ""}` });
+  .post("/:id/receive", async c => {   // {at, ref, amount?} — money landed; an amount below what's due records a part payment
+    const id = idParam(c), v = await body(c, z.object({ at: zMoment.optional(), ref: opt(zText(120)), notes: opt(zText(2000)), amount: zMoney.optional() })), db = c.var.db;
+    const e = await db.first<any>("SELECT * FROM earnings WHERE id = ?", id); if (!e) throw notFound("Earning");
+    if (e.status !== "pending") throw new AppError("This is already received", 409);
+    const at = v.at ?? now(), part = v.amount != null && v.amount > 0 && v.amount < e.amount ? v.amount : null;
+    if (v.amount != null && v.amount > e.amount) throw new AppError(`That's more than what's due (₹${e.amount.toLocaleString("en-IN")})`);
+    if (part) {   // a received line for this payment; the pending line keeps the balance
+      await db.insert("earnings", { source: e.source, deal_id: e.deal_id, deal_item_id: null, brand_id: e.brand_id, product_id: e.product_id, amount: part, label: `${(e.label || "Payment").replace(/ · balance$/, "")} · part`,
+        earned_on: at.slice(0, 10), status: "received", received_at: at, ref: v.ref ?? null, notes: v.notes ?? null, created_at: now(), updated_at: now() });
+      await db.update("earnings", id, { amount: e.amount - part, label: `${(e.label || "Payment").replace(/ · balance$/, "")} · balance`, updated_at: now() });
+    } else await db.update("earnings", id, { status: "received", received_at: at, ref: v.ref ?? null, ...(v.notes ? { notes: v.notes } : {}), updated_at: now() });
+    const amt = part ?? e.amount;
+    if (e.deal_id) await logEvent(db, { on: { type: "deal", id: e.deal_id }, at, text: `💸 ${part ? "Part payment" : "Payment"} received · ₹${amt.toLocaleString("en-IN")}${v.ref ? " · " + v.ref : ""}${part ? ` · ₹${(e.amount - part).toLocaleString("en-IN")} still due` : ""}` });
     return c.json(await db.first("SELECT * FROM earnings WHERE id = ?", id));
   })
-  .post("/:id/unreceive", async c => { const id = idParam(c); await c.var.db.update("earnings", id, { status: "pending", received_at: null, updated_at: now() }); return c.json(await c.var.db.first("SELECT * FROM earnings WHERE id = ?", id)); })
+  .post("/:id/unreceive", async c => {   // undo a payment; a part payment goes back onto what's due
+    const id = idParam(c), db = c.var.db, e = await db.first<any>("SELECT * FROM earnings WHERE id = ?", id); if (!e) throw notFound("Earning");
+    const pend = e.deal_id ? await db.first<{ id: number; amount: number }>("SELECT id, amount FROM earnings WHERE source = ? AND deal_id = ? AND status = 'pending'", e.source, e.deal_id) : null;
+    if (pend && e.status === "received") { await db.run("UPDATE earnings SET amount = amount + ?, updated_at = ? WHERE id = ?", e.amount, now(), pend.id); await db.run("DELETE FROM earnings WHERE id = ?", id); return c.json({ merged: pend.id }); }
+    await db.update("earnings", id, { status: "pending", received_at: null, updated_at: now() }); return c.json(await db.first("SELECT * FROM earnings WHERE id = ?", id));
+  })
   .delete("/:id", async c => {
     const id = idParam(c), db = c.var.db, e = await db.first<{ source: string }>("SELECT source FROM earnings WHERE id = ?", id); if (!e) throw notFound("Earning");
     if (e.source === "fee" || e.source === "product") throw new AppError("This comes from the deal — change the deal instead", 409);

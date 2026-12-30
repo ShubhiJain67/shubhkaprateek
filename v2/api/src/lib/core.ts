@@ -35,6 +35,15 @@ export async function putMedia(db: Db, dataUrl: string, prefix: string): Promise
   await db.insert("media", { key, mime, bytes, data, created_at: now() });
   return key;
 }
+/** download an image from a link and keep our own copy (Instagram / shop image links expire); returns /media/<key> */
+export async function saveImageFromUrl(db: Db, url: string, prefix: string): Promise<string> {
+  const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15", Accept: "image/*" } });
+  const type = (r.headers.get("content-type") || "").split(";")[0];
+  if (!r.ok || !/^image\//.test(type)) throw new AppError("That link isn't an image (or it expired)");
+  const buf = new Uint8Array(await r.arrayBuffer()); if (buf.length > MAX_FILE) throw new AppError("That image is too big");
+  let bin = ""; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+  return `/media/${await putMedia(db, `data:${type === "image/jpg" ? "image/jpeg" : type};base64,${btoa(bin)}`, prefix)}`;
+}
 export async function dropMedia(db: Db, key?: string | null) { if (key) await db.run("DELETE FROM media WHERE key = ?", key); }
 export async function serveMedia(db: Db, key: string): Promise<Response> {
   const r = await db.first<{ mime: string; data: string }>("SELECT mime, data FROM media WHERE key = ?", key);

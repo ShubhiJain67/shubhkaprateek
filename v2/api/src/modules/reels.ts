@@ -3,7 +3,7 @@ import { z } from "zod";
 import { router } from "../app.ts";
 import { Db, json, now } from "../lib/db.ts";
 import { AppError, body, idParam, notFound, opt, zMoment, zText } from "../lib/http.ts";
-import { bustPublic } from "../lib/core.ts";
+import { bustPublic, saveImageFromUrl } from "../lib/core.ts";
 import { igCode, type ContentKind } from "../domain/concept-flow.ts";
 import { postDetails, postedAtFromCode } from "../lib/scrape.ts";
 
@@ -25,14 +25,19 @@ export const canonicalUrl = (kind: ContentKind, url: string) => { const c = igCo
 export async function upsertReel(db: Db, r: { kind: ContentKind; url: string; concept_id?: number | null; product_ids?: number[]; posted_at?: string | null; title?: string | null; fetch?: boolean }) {
   const code = igCode(r.url), url = canonicalUrl(r.kind, r.url);
   const existing = await db.first<{ id: number; title: string | null; cover: string | null }>(code ? "SELECT id, title, cover FROM reels WHERE ig_code = ?" : "SELECT id, title, cover FROM reels WHERE url = ?", code ?? url);
-  let title = r.title ?? existing?.title ?? null, cover = existing?.cover ?? null;
-  if (code && r.fetch !== false && (!title || !cover)) { const d = await postDetails(code); title ||= d.title || null; cover ||= d.cover || null; }
+  // an existing reel keeps its Instagram title; a new one takes Instagram's caption, else the given title
+  let title = existing?.title ?? null, cover = existing?.cover ?? null;
+  if (code && r.fetch !== false && (!title || !cover)) { const d = await postDetails(code); title ||= d.title || null;
+    if (!cover && d.cover) cover = await saveImageFromUrl(db, d.cover, `cover-${code}`).catch(() => null); }
   const posted_at = r.posted_at ?? (code ? postedAtFromCode(code) : null) ?? now();
   const cols = { kind: r.kind, ig_code: code, url, title, cover, posted_at, on_site: r.kind === "reel" ? 1 : 0, updated_at: now(), ...(r.concept_id !== undefined ? { concept_id: r.concept_id } : {}) };
   let id: number;
   if (existing) { id = existing.id; await db.update("reels", id, cols); }
   else id = await db.insert("reels", { ...cols, created_at: now() });
-  if (r.product_ids) await setReelProducts(db, id, r.product_ids);
+  title ||= r.title ?? null; if (title !== (existing?.title ?? null)) await db.update("reels", id, { title });
+  // products: given ones are added to what the reel already has (never wiped by an empty list)
+  if (r.product_ids?.length) { const have = (await db.all<{ product_id: number }>("SELECT product_id FROM reel_products WHERE reel_id = ? ORDER BY position", id)).map(x => x.product_id);
+    await setReelProducts(db, id, [...have, ...r.product_ids]); }
   return id;
 }
 export async function setReelProducts(db: Db, reelId: number, ids: number[]) {
@@ -67,7 +72,8 @@ export const reels = router()
     const id = idParam(c), db = c.var.db, r = await db.first<{ ig_code: string | null }>("SELECT ig_code FROM reels WHERE id = ?", id);
     if (!r?.ig_code) throw new AppError("No Instagram code on this one");
     const d = await postDetails(r.ig_code); if (!d.cover && !d.title) throw new AppError("Instagram didn't answer — try again in a bit");
-    await db.update("reels", id, { ...(d.cover ? { cover: d.cover } : {}), ...(d.title ? { title: d.title } : {}), updated_at: now() });
+    const cover = d.cover ? await saveImageFromUrl(db, d.cover, `cover-${r.ig_code}`).catch(() => null) : null;   // our own copy: Instagram's links expire
+    await db.update("reels", id, { ...(cover ? { cover } : {}), ...(d.title ? { title: d.title } : {}), updated_at: now() });
     await bustPublic(c.env); return c.json((await readReels(db, "r.id = ?", id))[0]);
   })
   .delete("/:id", async c => {

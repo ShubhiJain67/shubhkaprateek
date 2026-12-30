@@ -105,6 +105,43 @@ test("deal: delivered only when everything owed is posted; close needs payment",
   assert.ok(kit.brands.some(b => b.name === "Legend of Toys")); assert.equal(kit.collabs.length, 2);
 });
 
+test("part payments: pay in two parts, change the fee, undo a part", async () => {
+  const d = ok(await t.api("POST", "/deals", { brand: "Part Pay Co", fee: 10000, deliverables: [{ kind: "post", qty: 1 }], needs_product: false }), 201);
+  ok(await t.api("POST", `/deals/${d.id}/move`, { to: "confirmed" }));
+  const fee = () => t.api("GET", `/earnings?deal_id=${d.id}`).then(r => r.json.filter(e => e.source === "fee" && e.status !== "cancelled"));
+  let f = await fee(); const pend = f.find(e => e.status === "pending");
+  ok(await t.api("POST", `/earnings/${pend.id}/receive`, { amount: 4000, ref: "UPI-A" }));
+  f = await fee(); assert.deepEqual(f.map(e => [e.status, e.amount]).sort(), [["pending", 6000], ["received", 4000]]);
+  assert.equal((await t.api("POST", `/earnings/${pend.id}/receive`, { amount: 9000 })).status, 400, "more than due");
+  ok(await t.api("PATCH", `/deals/${d.id}`, { fee: 12000 }));
+  f = await fee(); assert.equal(f.find(e => e.status === "pending").amount, 8000, "balance follows the new fee");
+  const part = f.find(e => e.status === "received"); ok(await t.api("POST", `/earnings/${part.id}/unreceive`, {}));
+  f = await fee(); assert.deepEqual(f.map(e => [e.status, e.amount]), [["pending", 12000]]);
+  ok(await t.api("POST", `/earnings/${f[0].id}/receive`, { amount: 12000 }));
+  const v = ok(await t.api("GET", `/views/deals/${d.id}`)); assert.ok(v.history.some(h => /Payment received · ₹12,000/.test(h.text)));
+});
+
+test("posting onto an existing reel keeps its products + title", async () => {
+  const p = ok(await t.api("POST", "/products", { name: "Keep me", links: [{ url: "https://x.y/k" }] }), 201);
+  const r = ok(await t.api("POST", "/reels/from-url", { url: "https://www.instagram.com/reel/DKEEPME1234/", product_ids: [p.id] }), 201);
+  ok(await t.api("PATCH", `/reels/${r.id}`, { title: "Instagram caption" }));
+  const c = ok(await t.api("POST", "/concepts", { title: "my idea text" }), 201);
+  ok(await t.api("POST", `/concepts/${c.id}/move`, { to: "posted", url: "https://www.instagram.com/reel/DKEEPME1234/" }));
+  const after = ok(await t.api("GET", `/reels/${r.id}`)); assert.deepEqual(after.product_ids, [p.id]); assert.equal(after.title, "Instagram caption"); assert.equal(after.concept_id, c.id);
+});
+
+test("can't post without a link, and a deal can't close with a posted piece missing its link", async () => {
+  const d = ok(await t.api("POST", "/deals", { brand: "Link Check Co", deliverables: [{ kind: "story", qty: 1 }], needs_product: false }), 201);
+  ok(await t.api("POST", `/deals/${d.id}/move`, { to: "confirmed" }));
+  const st = ok(await t.api("GET", `/views/deals/${d.id}`)).concepts[0];
+  assert.equal((await t.api("POST", `/concepts/${st.id}/move`, { to: "posted" })).status, 409, "no link");
+  assert.equal((await t.api("POST", `/concepts/${st.id}/move`, { to: "posted", url: "https://example.com/x" })).status, 409, "not instagram");
+  assert.equal((await t.api("PATCH", `/concepts/${st.id}`, { status: "posted" })).json.status, "planned", "status can't be set by an edit");
+  // a legacy posted piece with no link (simulated straight in the database) blocks closing
+  await t.db.prepare("UPDATE concepts SET status = 'posted' WHERE id = ?").bind(st.id).run();
+  const r = await t.api("POST", `/deals/${d.id}/move`, { to: "closed" }); assert.equal(r.status, 409); assert.match(r.json.error, /Instagram link/);
+});
+
 test("unpost removes the reel and hides products again (if nothing else posted them)", async () => {
   const own = ok(await t.api("POST", "/concepts", { title: "Our own reel", product_ids: [] }), 201);
   assert.deepEqual(own.steps, ["idea", "planned", "to_shoot", "shot", "posted"]);

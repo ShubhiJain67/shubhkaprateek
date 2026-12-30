@@ -160,19 +160,31 @@ function DealContent({ v }: { v: DealView }) {
 }
 
 function DealMoney({ v }: { v: DealView }) {
-  const [ref, setRef] = useState(""), [aff, setAff] = useState({ amount: "", label: "Affiliate commission" });
+  const [aff, setAff] = useState({ amount: "", label: "Affiliate commission" });
   const lines = v.earnings.filter(e => e.status !== "cancelled");
-  return <Card title={<>Money <span className="muted small">{rupees(lines.reduce((t, e) => t + e.amount, 0))}</span></>}>
+  const fees = lines.filter(e => e.source === "fee"), paid = fees.filter(e => e.status === "received").reduce((t, e) => t + e.amount, 0), due = fees.filter(e => e.status === "pending").reduce((t, e) => t + e.amount, 0);
+  return <Card title={<>Money <span className="muted small">{rupees(lines.reduce((t, e) => t + e.amount, 0))}</span></>}
+    right={v.deal.fee ? <span className="small">💼 Fee {rupees(v.deal.fee)} · <b style={{ color: "var(--ok)" }}>{rupees(paid)} received</b>{due ? <> · <b style={{ color: "var(--accent-ink)" }}>{rupees(due)} due</b></> : null}</span> : null}>
     {lines.length ? <table className="table"><tbody>{lines.map(e => <tr key={e.id}>
-      <td>{e.source === "fee" ? "💼 Fee" : e.source === "product" ? `📦 ${e.label}` : `💰 ${e.label || e.source}`}</td><td><b>{rupees(e.amount)}</b></td>
-      <td>{e.status === "received" ? <span className="muted">✅ received {fmtDay(e.received_at)}{e.ref ? ` · ${e.ref}` : ""}</span> : <span className="row">
-        <input placeholder="UPI / bank ref" value={ref} onChange={x => setRef(x.target.value)} style={{ width: 140 }} />
-        <Act className="ok" run={() => api("POST", `/earnings/${e.id}/receive`, { ref: ref || null })} done="💸 Payment received">Received</Act></span>}</td></tr>)}</tbody></table>
+      <td>{e.source === "fee" ? `💼 ${e.label || "Fee"}` : e.source === "product" ? `📦 ${e.label}` : `💰 ${e.label || e.source}`}</td><td><b>{rupees(e.amount)}</b></td>
+      <td>{e.status === "received" ? <span className="muted">✅ {fmtDay(e.received_at, true)}{e.ref ? ` · ${e.ref}` : ""} {e.source !== "product" && <Act className="x" confirm="Undo this payment?" run={() => api("POST", `/earnings/${e.id}/unreceive`, {})} done="Undone">↩</Act>}</span>
+        : <ReceiveForm id={e.id} due={e.amount} />}</td></tr>)}</tbody></table>
       : <p className="muted">{v.deal.fee ? "The fee shows here once the deal is confirmed." : "Barter — product worth shows here once it's received."}</p>}
     {v.deal.affiliate_pct != null && <div className="row"><input placeholder="Affiliate amount ₹" inputMode="numeric" value={aff.amount} onChange={e => setAff({ ...aff, amount: e.target.value })} style={{ width: 160 }} />
       <input value={aff.label} onChange={e => setAff({ ...aff, label: e.target.value })} style={{ flex: 1 }} />
       <Act run={async () => { await api("POST", "/earnings", { source: "affiliate", amount: Number(aff.amount.replace(/[^\d]/g, "")) || 0, label: aff.label, earned_on: new Date().toISOString().slice(0, 10), deal_id: v.deal.id }); setAff({ ...aff, amount: "" }); }} done="Added">+ Affiliate</Act></div>}
   </Card>;
+}
+/** received: the full amount, or part of it (the rest stays due) */
+function ReceiveForm({ id, due }: { id: number; due: number }) {
+  const [amt, setAmt] = useState(String(due)), [ref, setRef] = useState(""), [day, setDay] = useState(new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10));
+  const n = Number(amt.replace(/[^\d]/g, "")) || 0;
+  return <span className="row" style={{ gap: 6 }}>
+    <input inputMode="numeric" value={amt} onChange={e => setAmt(e.target.value)} style={{ width: 100 }} title="Amount received — less than due = part payment" />
+    <input type="date" value={day} onChange={e => setDay(e.target.value)} style={{ width: 140 }} />
+    <input placeholder="UPI / bank ref" value={ref} onChange={e => setRef(e.target.value)} style={{ width: 130 }} />
+    <Act className="ok" disabled={!n || n > due} run={() => api("POST", `/earnings/${id}/receive`, { amount: n, ref: ref || null, at: new Date(day + "T12:00:00+05:30").toISOString() })}
+      done={n < due ? `💸 Part payment saved — ${rupees(due - n)} still due` : "💸 Payment received"}>{n && n < due ? "Received part" : "Received"}</Act></span>;
 }
 
 function DealTerms({ v }: { v: DealView }) {

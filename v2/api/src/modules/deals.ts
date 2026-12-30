@@ -27,7 +27,9 @@ export async function stagesFor(db: Db, deals: DealRow[]): Promise<Map<number, D
   const [dl, cs, fees] = await Promise.all([
     db.all<{ deal_id: number; kind: string; qty: number }>(`SELECT deal_id, kind, qty FROM deal_deliverables WHERE deal_id IN (${ph})`, ...ids),
     db.all<{ deal_id: number; kind: ContentKind; status: ConceptStatus }>(`SELECT deal_id, kind, status FROM concepts WHERE deal_id IN (${ph}) AND status <> 'dropped'`, ...ids),
-    db.all<{ deal_id: number; status: "pending" | "received" | "cancelled" }>(`SELECT deal_id, status FROM earnings WHERE source = 'fee' AND deal_id IN (${ph})`, ...ids),
+    // pending if anything is still due, else received
+    db.all<{ deal_id: number; status: "pending" | "received" | "cancelled" }>(`SELECT deal_id, CASE MIN(CASE status WHEN 'pending' THEN 0 WHEN 'received' THEN 1 ELSE 2 END) WHEN 0 THEN 'pending' WHEN 1 THEN 'received' ELSE 'cancelled' END AS status
+      FROM earnings WHERE source = 'fee' AND deal_id IN (${ph}) GROUP BY deal_id`, ...ids),
   ]);
   const t = today();
   return new Map(deals.map(d => [d.id, deriveStage({ status: d.status, needs_product: d.needs_product, product_received_at: d.product_received_at, post_by: d.post_by,
@@ -55,15 +57,16 @@ export async function syncOwedConcepts(db: Db, dealId: number) {
   return made;
 }
 
-/** the deal's fee as an Earning: exists while the deal is confirmed+ and has a fee */
+/** the deal's fee as Earnings: what's been received (one line per payment) + one pending line for what's still due */
 async function syncFee(db: Db, d: DealRow) {
-  const fee = await db.first<{ id: number; status: string; amount: number }>("SELECT id, status, amount FROM earnings WHERE source = 'fee' AND deal_id = ?", d.id);
+  const rows = await db.all<{ id: number; status: string; amount: number }>("SELECT id, status, amount FROM earnings WHERE source = 'fee' AND deal_id = ?", d.id);
   const want = (d.status === "confirmed" || d.status === "closed" || (d.status === "hold" && d.hold_from === "confirmed")) && (d.fee ?? 0) > 0;
-  if (want && !fee) await db.insert("earnings", { source: "fee", deal_id: d.id, brand_id: d.brand_id, amount: d.fee, label: "Fee", earned_on: today(), due_on: d.payment_due, status: "pending", created_at: now(), updated_at: now() });
-  else if (fee && fee.status === "pending") {
-    if (!want) await db.run("UPDATE earnings SET status = 'cancelled', updated_at = ? WHERE id = ?", now(), fee.id);
-    else await db.run("UPDATE earnings SET amount = ?, due_on = ?, brand_id = ?, updated_at = ? WHERE id = ?", d.fee, d.payment_due, d.brand_id, now(), fee.id);
-  } else if (fee && fee.status === "cancelled" && want) await db.run("UPDATE earnings SET status = 'pending', amount = ?, due_on = ?, updated_at = ? WHERE id = ?", d.fee, d.payment_due, now(), fee.id);
+  const received = rows.filter(r => r.status === "received").reduce((t, r) => t + r.amount, 0);
+  const due = want ? (d.fee ?? 0) - received : 0, pend = rows.find(r => r.status === "pending");
+  if (due > 0) {
+    if (pend) await db.run("UPDATE earnings SET amount = ?, due_on = ?, brand_id = ?, updated_at = ? WHERE id = ?", due, d.payment_due, d.brand_id, now(), pend.id);
+    else await db.insert("earnings", { source: "fee", deal_id: d.id, brand_id: d.brand_id, amount: due, label: received ? "Fee · balance" : "Fee", earned_on: today(), due_on: d.payment_due, status: "pending", created_at: now(), updated_at: now() });
+  } else if (pend) await db.run("UPDATE earnings SET status = 'cancelled', updated_at = ? WHERE id = ?", now(), pend.id);
 }
 
 const Deliverable = z.object({ kind: z.enum(["reel", "post", "story", "other"]), qty: z.number().int().min(1).max(30).default(1), label: opt(zText(120)), done: z.boolean().optional() });
@@ -132,6 +135,10 @@ export const deals = router()
     const stage = (await stagesFor(db, [d])).get(id)!;
     const feePending = !!(await db.first("SELECT 1 FROM earnings WHERE deal_id = ? AND source = 'fee' AND status = 'pending'", id));
     const err = checkDealMove(d.status, to, stage, feePending); if (err) throw new AppError(err, 409);
+    if (to === "closed") {   // every posted piece must have its link (Instagram post / story)
+      const bad = await db.all<{ title: string }>("SELECT title FROM concepts c WHERE c.deal_id = ? AND c.status = 'posted' AND NOT EXISTS (SELECT 1 FROM reels r WHERE r.concept_id = c.id)", id);
+      if (bad.length) throw new AppError(`Add the Instagram link for: ${bad.map(b => b.title.replace(/^.*? · /, "")).join(", ")}`, 409);
+    }
     await db.update("deals", id, { status: to, hold_from: to === "hold" ? d.status : null, updated_at: now() });
     const after = await getDeal(db, id); await syncFee(db, after);
     if (to === "confirmed") await syncOwedConcepts(db, id);
