@@ -207,9 +207,9 @@ function ReceiveForm({ id, due }: { id: number; due: number }) {
 
 function DealInvoices({ v }: { v: DealView }) {
   const nav = useNavigate(), list = (v as any).invoices as Invoice[];
-  return <Card title={`Invoices${list.length ? ` · ${list.length}` : ""}`} right={<Act run={async () => { const i = await api("POST", `/invoices/from-deal/${v.deal.id}`); nav(`/invoices/${i.id}`); }}>🧾 Make invoice</Act>}>
+  return <Card title={`Invoices${list.length ? ` · ${list.length}` : ""}`} right={<Act run={async () => { const i = await api("POST", `/invoices/from-deal/${v.deal.id}`); nav(`/invoices/${i.id}`); }} done="📝 Draft made — it shows what's missing">🧾 Generate invoice</Act>}>
     {list.length ? <div className="list">{list.map(i => <InvoiceRow key={i.id} i={i} />)}</div>
-      : <p className="muted small">Fills in {v.deal.paid_by === "agency" && v.agency ? v.agency.name : v.brand.name}, the fee and what you delivered — you check it, then issue it.</p>}
+      : <p className="muted small">Fills in {v.deal.paid_by === "agency" && v.agency ? v.agency.name : v.brand.name}, the fee and what you delivered as a draft, and lists anything missing before you issue it.</p>}
   </Card>;
 }
 

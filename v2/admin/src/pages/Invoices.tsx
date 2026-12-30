@@ -11,6 +11,7 @@ export interface Invoice {
   bill_to_type: "brand" | "agency" | "other"; bill_to_name: string; bill_to_attn: string | null; bill_to_address: string | null; bill_to_gstin: string | null; bill_to_email: string | null;
   issue_date: string; due_date: string | null; tds_pct: number | null; notes: string | null; token: string | null; lines: InvoiceLine[];
   subtotal: number; tds: number; payable: number; received: number; cancel_reason: string | null; replaces_id: number | null; issuer: Record<string, any> | null;
+  brand_id: number | null; agency_id: number | null; missing: { what: string; where: "me" | "party" | "invoice"; required: boolean }[];
 }
 export const invoiceUrl = (t: string) => `https://shubhkaprateek.com/invoice?t=${t}`;
 export const STATE: Record<Invoice["state"], [string, string]> = { draft: ["📝 Draft", "c-idea"], issued: ["📤 Sent", "c-planned"], part_paid: ["🟡 Part paid", "c-in_review"],
@@ -44,7 +45,7 @@ export function InvoicePage() {
   const copy = () => { navigator.clipboard?.writeText(invoiceUrl(i.token!)); toast("🔗 Link copied"); };
   return <Page title={<>🧾 {i.number || "Draft invoice"} <span className="sub">· {i.bill_to_name}</span></>} back={{ to: "/invoices", label: "Invoices" }} actions={<InvoicePill i={i} />}
     sub={<div className="row">
-      {i.status === "draft" && <Act className="ok" confirm="Issue it? It gets the next invoice number and can't be edited after." run={() => api("POST", `/invoices/${i.id}/issue`)} done="🧾 Issued — copy the link and send it">🧾 Issue invoice</Act>}
+      {i.status === "draft" && <Act className="ok" disabled={i.missing.some(m => m.required)} title={i.missing.some(m => m.required) ? "Fill in what's missing first" : ""} confirm="Issue it? It gets the next invoice number and can't be edited after." run={() => api("POST", `/invoices/${i.id}/issue`)} done="🧾 Issued — copy the link and send it">🧾 Issue invoice</Act>}
       {i.token && <><a className="btn" href={invoiceUrl(i.token)} target="_blank" rel="noopener">👀 Open / PDF ↗</a><button onClick={copy}>🔗 Copy link</button></>}
       {i.deal_id && <Link className="btn" to={`/deals/${i.deal_id}`}>🤝 The deal{i.state !== "paid" && i.status === "issued" ? " (mark payment there)" : ""}</Link>}
       <span style={{ marginLeft: "auto" }} />
@@ -53,7 +54,8 @@ export function InvoicePage() {
       {i.status === "draft" && <Act className="danger" confirm="Delete this draft?" run={async () => { await api("DELETE", `/invoices/${i.id}`); nav("/invoices"); }}>Delete draft</Act>}
     </div>}>
     <div className="cols"><div className="stack">
-      {i.status === "draft" ? <InvoiceForm i={i} /> : <Card title="Invoice">
+      {i.status === "draft" && <Checklist i={i} />}
+      {i.status === "draft" ? <InvoiceForm key={JSON.stringify([i.bill_to_name, i.bill_to_address, i.bill_to_email, i.bill_to_gstin])} i={i} /> : <Card title="Invoice">
         <KV rows={[["Billed to", [i.bill_to_name, i.bill_to_attn && "Attn: " + i.bill_to_attn, i.bill_to_address, i.bill_to_gstin && "GSTIN: " + i.bill_to_gstin, i.bill_to_email].filter(Boolean).join("\n")],
           ["Date", fmtDay(i.issue_date, true)], ["Due by", i.due_date && fmtDay(i.due_date, true)], ["Notes", i.notes], ["Cancelled because", i.cancel_reason]]} />
         <Lines i={i} /></Card>}
@@ -62,6 +64,17 @@ export function InvoicePage() {
       {i.status === "issued" && <p className="muted small">Payments are marked on the deal's Money card — this updates by itself.{i.tds ? " If they kept TDS back, the invoice counts as paid once the payable amount arrives." : ""}</p>}
     </Card></div></div>
   </Page>;
+}
+
+function Checklist({ i }: { i: Invoice }) {
+  const party = i.bill_to_type === "agency" && i.agency_id ? `/agencies/${i.agency_id}` : i.brand_id ? `/brands/${i.brand_id}` : null;
+  const fix = (w: string) => w === "me" ? <Link to="/me">Add in My details →</Link> : w === "party" ? (party ? <Link to={party}>Add on the {i.bill_to_type === "agency" ? "agency" : "brand"} page →</Link> : <span className="muted">fill in below</span>) : <span className="muted">fill in below</span>;
+  const req = i.missing.filter(m => m.required), rec = i.missing.filter(m => !m.required);
+  return <Card title={req.length ? `⚠ Missing before you can issue · ${req.length}` : rec.length ? "✅ Ready to issue — a few nice-to-haves" : "✅ Ready to issue"} tone={req.length ? "warn" : undefined}>
+    {i.missing.length ? <div className="list">{[...req, ...rec].map(m => <div key={m.what} className="item"><span>{m.required ? "✖" : "○"} {m.what}{!m.required && <span className="muted small"> · optional</span>}</span><span className="small">{fix(m.where)}</span></div>)}</div>
+      : <p className="muted small" style={{ margin: 0 }}>Everything's there. Check the lines below, then press 🧾 Issue invoice at the top.</p>}
+    {party && <p className="muted small" style={{ margin: "8px 0 0" }}>Details you save on the {i.bill_to_type === "agency" ? "agency" : "brand"} page fill in here by themselves.</p>}
+  </Card>;
 }
 
 const Lines = ({ i }: { i: Invoice }) => <table className="table"><thead><tr><th>Description</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead><tbody>
@@ -81,7 +94,7 @@ function InvoiceForm({ i }: { i: Invoice }) {
       catch (x: any) { toast("⚠ " + x.message); } finally { setBusy(false); } }}>
       <div className="grid2">
         <label className="f">Bill to<input {...f("bill_to_name")} required /></label><label className="f">Attn (person)<input {...f("bill_to_attn")} /></label>
-        <label className="f">Their address<small>remembered for next time</small><textarea rows={2} {...f("bill_to_address")} /></label><label className="f">Their GSTIN<small>if they gave one</small><input {...f("bill_to_gstin")} /></label>
+        <label className="f">Their address<small>comes from the brand page — or type it here</small><textarea rows={2} {...f("bill_to_address")} /></label><label className="f">Their GSTIN<small>if they gave one</small><input {...f("bill_to_gstin")} /></label>
         <label className="f">Their email<input {...f("bill_to_email")} type="email" /></label><label className="f">TDS %<small>only if they say they'll deduct (usually 10)</small><input {...f("tds_pct")} inputMode="decimal" placeholder="none" /></label>
         <label className="f">Invoice date<input type="date" {...f("issue_date")} required /></label><label className="f">Due by<input type="date" {...f("due_date")} /></label>
       </div>
@@ -96,7 +109,13 @@ function InvoiceForm({ i }: { i: Invoice }) {
     </form></Card>;
 }
 
-/** Settings → your details printed on invoices */
+export function MyDetails() {
+  const s = useGet<Record<string, any>>("/settings");
+  if (!s.data) return <Loading error={s.error} />;
+  return <Page title="👤 My details"><InvoiceDetails value={s.data.invoice_profile} /></Page>;
+}
+
+/** your details printed on invoices */
 export function InvoiceDetails({ value }: { value: Record<string, any> | null }) {
   const [v, setV] = useState<any>({ name: "", address: "", pan: "", gstin: "", email: "", phone: "", prefix: "SKP", upi: "", footer: "", ...(value || {}), bank: { account_name: "", account_number: "", ifsc: "", bank_name: "", branch: "", ...(value?.bank || {}) } });
   const f = (k: string) => ({ value: v[k] ?? "", onChange: (e: any) => setV({ ...v, [k]: e.target.value }) });

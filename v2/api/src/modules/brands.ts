@@ -8,7 +8,8 @@ import { bustPublic, dropMedia, logEvent, mediaUrl, putMedia, saveImageFromUrl }
 export interface BrandRow {
   id: number; slug: string; name: string; number: string | null; instagram: string | null; website: string | null; ad_library: string | null;
   landing_url: string | null; go_code: string | null; logo_key: string | null; followers: number | null;
-  coupon_code: string | null; coupon_offer: string | null; coupon_until: string | null; notes: string | null; created_at: string; updated_at: string;
+  coupon_code: string | null; coupon_offer: string | null; coupon_until: string | null; notes: string | null;
+  legal_name: string | null; address: string | null; gstin: string | null; billing_email: string | null; created_at: string; updated_at: string;
 }
 
 export const igUrl = (v?: string | null) => { const h = String(v || "").trim().replace(/^@/, "").replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").split(/[/?#]/)[0]; return h ? `https://www.instagram.com/${h}/` : null; };
@@ -36,6 +37,7 @@ const BrandIn = z.object({
   name: zText(80).min(1), instagram: opt(zText(200)), website: opt(zText(500)), ad_library: opt(zText(500)), landing_url: opt(zText(500)),
   go_code: opt(z.string().regex(/^[a-z0-9-]{1,40}$/, "lowercase letters, numbers, dashes")), followers: opt(z.number().int().min(0)),
   coupon_code: opt(z.string().trim().max(40).transform(v => v.replace(/\s+/g, "").toUpperCase())), coupon_offer: opt(zText(80)), coupon_until: opt(zDay), notes: opt(zText(4000)),
+  legal_name: opt(zText(200)), address: opt(zText(1000)), gstin: opt(zText(20)), billing_email: opt(zText(120)),   // billing details (invoices)
 });
 
 export const brands = router()

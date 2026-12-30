@@ -91,7 +91,9 @@ Drafts are edited freely. **Issue** gives the next number in the Indian financia
 business details (Settings → invoice_profile) into the invoice and makes its private link `shubhkaprateek.com/invoice?t=…` (Download PDF = print).
 Issued invoices never change: cancel (the number stays used) and copy as a new draft. Paid / part paid / overdue come from the deal's received fee
 lines, shared across the deal's issued invoices oldest first. TDS % (optional) lowers the payable amount. "Make invoice" on a deal bills whoever pays
-(agency or brand), its POC, one fee line with the deliverables, the posted links in the notes, and their address from the last invoice to them.
+(agency or brand), its POC, one fee line with the deliverables and the posted links in the notes. A draft shows the brand's / agency's saved billing details
+(legal name, address, GSTIN, billing email) wherever it leaves them empty, and lists what's missing; issuing is refused until your name, PAN, address, a way to pay
+and one priced line are there, and freezes the details it shows. Your details live under 👤 My details (setting `invoice_profile`).
 
 ## Earnings
 

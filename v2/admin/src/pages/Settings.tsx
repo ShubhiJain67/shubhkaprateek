@@ -3,7 +3,6 @@ import { API, api, useGet } from "../api";
 import { Act, Card, Loading, Page } from "../ui/ui";
 import { JsonEditor } from "../ui/JsonEditor";
 import { ProductPicker } from "./Content";
-import { InvoiceDetails } from "./Invoices";
 
 export function Settings() {
   const s = useGet<Record<string, any>>("/settings"); const [site, setSite] = useState<any>(null), [terms, setTerms] = useState(""), [pick, setPick] = useState(false), [apiUrl, setApiUrl] = useState(API);
@@ -14,7 +13,7 @@ export function Settings() {
     <Card title="⭐ Featured on the homepage" right={<button onClick={() => setPick(!pick)}>{pick ? "Close" : "✏️ Pick"}</button>}>
       {pick ? <ProductPicker selected={featured} onCancel={() => setPick(false)} onSave={async ids => { await api("PUT", "/settings/featured", ids); setPick(false); }} /> : <p className="muted" style={{ margin: 0 }}>{featured.length ? `${featured.length} product${featured.length > 1 ? "s" : ""} pinned (#${featured.join(", #")})` : "None pinned."}</p>}
     </Card>
-    <InvoiceDetails value={s.data.invoice_profile} />
+    <Card title="🧾 Invoice details"><p className="muted small" style={{ margin: 0 }}>Your name, PAN, address and bank details are under <a href="#/me">👤 My details</a>.</p></Card>
     <Card title="📝 Terms template" right={<Act className="main" run={() => api("PUT", "/settings/terms_template", terms)} done="Saved">Save</Act>}>
       <p className="muted small" style={{ margin: 0 }}>Filled in for each deal: {"{{brand}} {{project}} {{fee}} {{payment}} {{deal_type}} {{email}} {{deliverables}}"}</p>
       <textarea rows={16} value={terms} onChange={e => setTerms(e.target.value)} />

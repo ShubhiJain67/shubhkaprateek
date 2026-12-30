@@ -33,7 +33,8 @@ export function AgencyPage() {
     </div>
     <div className="cols"><div className="stack">
       <Card title="Agency" right={!edit && <button onClick={() => setEdit(true)}>✏️ Edit</button>}>
-        {edit ? <AgencyForm a={a} onDone={() => setEdit(false)} /> : <KV rows={[["Website", a.website && <Ext href={a.website} />], ["Instagram", a.instagram], ["Notes", a.notes]]} />}
+        {edit ? <AgencyForm a={a} onDone={() => setEdit(false)} /> : <KV rows={[["Website", a.website && <Ext href={a.website} />], ["Instagram", a.instagram], ["Notes", a.notes],
+          ["🧾 Billing name", a.legal_name], ["🧾 Billing address", a.address], ["🧾 GSTIN", a.gstin], ["🧾 Billing email", a.billing_email]]} />}
         {edit && <div className="row"><Act className="danger" confirm={`Delete ${a.name}? Its people go too.`} run={async () => { await api("DELETE", `/agencies/${a.id}`); nav("/agencies"); }}>Delete agency</Act></div>}
       </Card>
       <PocsCard owner={{ agency_id: a.id }} pocs={v.pocs} title="People at the agency" />
@@ -46,11 +47,14 @@ export function AgencyPage() {
 }
 
 function AgencyForm({ a, onDone }: { a: Agency; onDone: () => void }) {
-  const [v, setV] = useState({ name: a.name, website: a.website || "", instagram: a.instagram || "", notes: a.notes || "" }); const toast = useToast();
+  const [v, setV] = useState({ name: a.name, website: a.website || "", instagram: a.instagram || "", notes: a.notes || "", legal_name: a.legal_name || "", address: a.address || "", gstin: a.gstin || "", billing_email: a.billing_email || "" }); const toast = useToast();
   const f = (k: keyof typeof v) => ({ value: v[k], onChange: (e: any) => setV({ ...v, [k]: e.target.value }) });
   return <form className="stack" onSubmit={async e => { e.preventDefault(); try { await api("PATCH", `/agencies/${a.id}`, clean(v as any)); toast("Saved"); onDone(); } catch (x: any) { toast("⚠ " + x.message); } }}>
     <div className="grid2"><label className="f">Name<input {...f("name")} required /></label><label className="f">Website<input {...f("website")} /></label>
       <label className="f">Instagram<input {...f("instagram")} placeholder="@agency" /></label></div>
     <label className="f">Notes<textarea rows={2} {...f("notes")} placeholder="e.g. usually pays 30 days after posting" /></label>
+    <h3 style={{ margin: "6px 0 0" }}>🧾 Billing details <span className="muted small">(for invoices when they pay you)</span></h3>
+    <div className="grid2"><label className="f">Company name for invoices<input {...f("legal_name")} /></label><label className="f">GSTIN<input {...f("gstin")} /></label>
+      <label className="f">Billing address<textarea rows={3} {...f("address")} /></label><label className="f">Billing / accounts email<input {...f("billing_email")} type="email" /></label></div>
     <div className="row"><button className="main">Save</button><button type="button" onClick={onDone}>Cancel</button></div></form>;
 }

@@ -44,12 +44,43 @@ async function paymentState(db: Db, invs: (InvoiceRow & { payable: number })[]) 
   return out;
 }
 
+interface Party { name: string; legal_name: string | null; address: string | null; gstin: string | null; billing_email: string | null }
+async function partyOf(db: Db, i: Pick<InvoiceRow, "bill_to_type" | "brand_id" | "agency_id">) {
+  if (i.bill_to_type === "agency" && i.agency_id) return db.first<Party>("SELECT name, legal_name, address, gstin, billing_email FROM agencies WHERE id = ?", i.agency_id);
+  if (i.bill_to_type === "brand" && i.brand_id) return db.first<Party>("SELECT name, legal_name, address, gstin, billing_email FROM brands WHERE id = ?", i.brand_id);
+  return null;
+}
+/** a draft shows the brand's / agency's saved billing details wherever the draft itself leaves them empty (issued invoices keep what they had) */
+function withParty(i: InvoiceRow, p: Party | null): InvoiceRow {
+  if (i.status !== "draft" || !p) return i;
+  return { ...i, bill_to_name: p.legal_name && i.bill_to_name === p.name ? p.legal_name : i.bill_to_name,
+    bill_to_address: i.bill_to_address || p.address, bill_to_gstin: i.bill_to_gstin || p.gstin, bill_to_email: i.bill_to_email || p.billing_email };
+}
+
+export interface Missing { what: string; where: "me" | "party" | "invoice"; required: boolean }
+/** what an invoice still needs before it's good to send */
+export function missingFor(i: Pick<InvoiceRow, "bill_to_name" | "bill_to_address" | "bill_to_email" | "bill_to_type" | "due_date">, subtotal: number, lines: number, me: Record<string, any>): Missing[] {
+  const m: Missing[] = [], need = (ok: unknown, what: string, where: Missing["where"], required = true) => { if (!ok) m.push({ what, where, required }); };
+  const bank = me.bank || {};
+  need(me.name?.trim(), "Your name", "me"); need(me.pan?.trim(), "Your PAN (brands need it for TDS)", "me"); need(me.address?.trim(), "Your address", "me");
+  need((bank.account_number && bank.ifsc) || me.upi, "How to pay you — bank account + IFSC, or UPI", "me");
+  need(me.email || me.phone, "Your email or phone", "me", false);
+  const who = i.bill_to_type === "agency" ? "agency" : "brand";
+  need(i.bill_to_name?.trim(), `Who it's billed to`, "party"); need(i.bill_to_address?.trim(), `The ${who}'s billing address`, "party", false);
+  need(i.bill_to_email?.trim(), `The ${who}'s billing email`, "party", false);
+  need(lines && subtotal > 0, "At least one line with an amount", "invoice"); need(i.due_date, "A due date", "invoice", false);
+  return m;
+}
+
 export async function readInvoices(db: Db, where = "1 = 1", ...args: unknown[]) {
-  const rows = await db.all<InvoiceRow>(`SELECT * FROM invoices WHERE ${where} ORDER BY COALESCE(issue_date, created_at) DESC, id DESC`, ...args);
+  const raw = await db.all<InvoiceRow>(`SELECT * FROM invoices WHERE ${where} ORDER BY COALESCE(issue_date, created_at) DESC, id DESC`, ...args);
+  const rows = await Promise.all(raw.map(async r => withParty(r, r.status === "draft" ? await partyOf(db, r) : null)));
+  const me = await getSetting<Record<string, any>>(db, "invoice_profile", {});
   const lines = rows.length ? await db.all<Line & { invoice_id: number }>(`SELECT * FROM invoice_lines WHERE invoice_id IN (${rows.map(() => "?").join(",")}) ORDER BY position, id`, ...rows.map(r => r.id)) : [];
   const withMoney = rows.map(r => { const ls = lines.filter(l => l.invoice_id === r.id); return { ...r, lines: ls, ...totals(ls, r.tds_pct) }; });
   const pay = await paymentState(db, withMoney);
-  return withMoney.map(r => ({ ...r, issuer: json(r.issuer, null), received: pay.get(r.id)!.received, state: pay.get(r.id)!.state }));
+  return withMoney.map(r => ({ ...r, issuer: json(r.issuer, null), received: pay.get(r.id)!.received, state: pay.get(r.id)!.state,
+    missing: r.status === "draft" ? missingFor(r, r.subtotal, r.lines.length, me) : [] }));
 }
 export async function getInvoice(db: Db, id: number) { const [i] = await readInvoices(db, "id = ?", id); if (!i) throw notFound("Invoice"); return i; }
 
@@ -71,6 +102,7 @@ export async function draftFromDeal(db: Db, dealId: number) {
   const d = await getDeal(db, dealId), brand = (await db.first<{ name: string }>("SELECT name FROM brands WHERE id = ?", d.brand_id))!.name;
   const agency = d.paid_by === "agency" && d.agency_id ? await db.first<{ id: number; name: string }>("SELECT id, name FROM agencies WHERE id = ?", d.agency_id) : null;
   const who = agency ? { bill_to_type: "agency" as const, agency_id: agency.id, brand_id: d.brand_id, bill_to_name: agency.name } : { bill_to_type: "brand" as const, brand_id: d.brand_id, agency_id: null, bill_to_name: brand };
+  // their address / GSTIN / email come from the brand's (or agency's) saved details when the invoice is read — see withParty
   // their address / GSTIN / email: from the last invoice to the same party
   const last = await db.first<InvoiceRow>(`SELECT * FROM invoices WHERE ${agency ? "agency_id = ? AND bill_to_type = 'agency'" : "brand_id = ? AND bill_to_type = 'brand'"} ORDER BY id DESC LIMIT 1`, agency ? agency.id : d.brand_id);
   const poc = await db.first<{ name: string; email: string | null }>(`SELECT p.name, p.email FROM pocs p JOIN deal_pocs dp ON dp.poc_id = p.id WHERE dp.deal_id = ? AND ${agency ? "p.agency_id = ?" : "p.brand_id = ?"} ORDER BY p.id LIMIT 1`, dealId, agency ? agency.id : d.brand_id);
@@ -78,8 +110,7 @@ export async function draftFromDeal(db: Db, dealId: number) {
   const what = dl.map(x => x.kind === "other" ? x.label : `${x.qty} ${KIND_WORD[x.kind]?.[x.qty === 1 ? 0 : 1] ?? x.kind}`).filter(Boolean).join(" + ");
   const links = await db.all<{ url: string }>("SELECT r.url FROM reels r JOIN concepts c ON c.id = r.concept_id WHERE c.deal_id = ? ORDER BY r.posted_at", dealId);
   const t = today();
-  return { deal_id: dealId, ...who, bill_to_attn: poc?.name ?? last?.bill_to_attn ?? null, bill_to_address: last?.bill_to_address ?? null, bill_to_gstin: last?.bill_to_gstin ?? null,
-    bill_to_email: poc?.email ?? last?.bill_to_email ?? d.email ?? null, issue_date: t, due_date: d.payment_due && d.payment_due >= t ? d.payment_due : addDays(t, 15), tds_pct: null,
+  return { deal_id: dealId, ...who, bill_to_attn: poc?.name ?? last?.bill_to_attn ?? null, bill_to_address: null, bill_to_gstin: null, bill_to_email: poc?.email ?? null, issue_date: t, due_date: d.payment_due && d.payment_due >= t ? d.payment_due : addDays(t, 15), tds_pct: null,
     notes: links.length ? `Content delivered:\n${links.map(l => l.url).join("\n")}` : null,
     lines: [{ description: `${d.package || TYPE_WORD[d.type]} for ${brand}${what ? ` — ${what}` : ""}`, qty: 1, rate: d.fee ?? 0 }] };
 }
@@ -110,12 +141,13 @@ export const invoices = router()
   .post("/:id/issue", async c => {   // the next number in this financial year, frozen from now on
     const id = idParam(c), db = c.var.db, inv = await getInvoice(db, id); draftOnly(inv);
     const me = await getSetting<Record<string, any>>(db, "invoice_profile", {});
-    if (!me.name?.trim()) throw new AppError("Add your invoice details in Settings first (at least your name)", 409);
-    if (!inv.lines.length || inv.subtotal <= 0) throw new AppError("Add at least one line with an amount", 409);
+    const req = inv.missing.filter(x => x.required);
+    if (req.length) throw new AppError(`Still missing: ${req.map(x => x.what).join("; ")}`, 409);
     const fy = fyOf(inv.issue_date), seq = ((await db.first<{ n: number }>("SELECT MAX(seq) AS n FROM invoices WHERE fy = ?", fy))?.n ?? 0) + 1;
     const number = `${(me.prefix || "INV").toString().trim().toUpperCase()}/${fy}/${String(seq).padStart(3, "0")}`, token = crypto.randomUUID().replace(/-/g, "");
-    await db.run("UPDATE invoices SET status = 'issued', fy = ?, seq = ?, number = ?, token = ?, issuer = ?, issued_at = ?, updated_at = ? WHERE id = ? AND status = 'draft'",
-      fy, seq, number, token, JSON.stringify(me), now(), now(), id);
+    await db.run(`UPDATE invoices SET status = 'issued', fy = ?, seq = ?, number = ?, token = ?, issuer = ?, issued_at = ?, updated_at = ?,
+        bill_to_name = ?, bill_to_address = ?, bill_to_gstin = ?, bill_to_email = ? WHERE id = ? AND status = 'draft'`,   // freeze the details it shows now
+      fy, seq, number, token, JSON.stringify(me), now(), now(), inv.bill_to_name, inv.bill_to_address, inv.bill_to_gstin, inv.bill_to_email, id);
     if (inv.deal_id) await logEvent(db, { on: { type: "deal", id: inv.deal_id }, text: `🧾 Invoice ${number} issued · ₹${inv.payable.toLocaleString("en-IN")}` });
     return c.json(await getInvoice(db, id));
   })

@@ -167,11 +167,20 @@ test("posting with no date takes the date from the link; correcting a reel's tim
 });
 
 test("invoices: draft from a deal → issue gives the next number in the financial year → frozen; paid follows the fee", async () => {
-  assert.equal((await t.api("PUT", "/settings/invoice_profile", { name: "Shubhi Jain", prefix: "SKP", pan: "TESTPAN" })).status, 200);
+  assert.equal((await t.api("PUT", "/settings/invoice_profile", { name: "Shubhi Jain", prefix: "SKP" })).status, 200);
   const d = ok(await t.api("POST", "/deals", { brand: "Invoice Co", fee: 10000, payment_due: "2099-01-31", deliverables: [{ kind: "reel", qty: 2 }, { kind: "story", qty: 1 }] }), 201);
   ok(await t.api("POST", `/deals/${d.id}/move`, { to: "confirmed" }));
-  const inv = ok(await t.api("POST", `/invoices/from-deal/${d.id}`), 201);
-  assert.equal(inv.status, "draft"); assert.equal(inv.bill_to_name, "Invoice Co"); assert.equal(inv.subtotal, 10000); assert.match(inv.lines[0].description, /2 reels \+ 1 story/);
+  let inv = ok(await t.api("POST", `/invoices/from-deal/${d.id}`), 201);
+  // a draft first, with what's missing listed; issuing is refused until the required parts are there
+  assert.deepEqual(inv.missing.filter(m => m.required).map(m => m.where).sort(), ["me", "me", "me"], "PAN, address, how to pay");
+  assert.ok(inv.missing.some(m => !m.required && /billing address/.test(m.what)));
+  const r = await t.api("POST", `/invoices/${inv.id}/issue`); assert.equal(r.status, 409); assert.match(r.json.error, /PAN/);
+  ok(await t.api("PUT", "/settings/invoice_profile", { name: "Shubhi Jain", prefix: "SKP", pan: "TESTPAN", address: "Gurgaon", upi: "x@upi" }));
+  // brand billing details show up on the draft
+  ok(await t.api("PATCH", `/brands/${inv.brand_id}`, { name: "Invoice Co", legal_name: "Invoice Co Pvt Ltd", address: "Mumbai 400001", billing_email: "accounts@invoice.co" }));
+  inv = ok(await t.api("GET", `/invoices/${inv.id}`));
+  assert.equal(inv.bill_to_name, "Invoice Co Pvt Ltd"); assert.equal(inv.bill_to_address, "Mumbai 400001"); assert.deepEqual(inv.missing.map(m => m.what), ["Your email or phone"]);
+  assert.equal(inv.status, "draft"); assert.equal(inv.bill_to_name, "Invoice Co Pvt Ltd"); assert.equal(inv.subtotal, 10000); assert.match(inv.lines[0].description, /2 reels \+ 1 story/);
   assert.equal(inv.number, null, "drafts have no number");
   ok(await t.api("PATCH", `/invoices/${inv.id}`, { issue_date: "2026-12-30", tds_pct: 10, lines: [{ description: "Collab", qty: 1, rate: 10000 }] }));
   const a = ok(await t.api("POST", `/invoices/${inv.id}/issue`));
@@ -186,7 +195,7 @@ test("invoices: draft from a deal → issue gives the next number in the financi
   const fee = ok(await t.api("GET", `/views/deals/${d.id}`)).earnings.find(e => e.source === "fee");
   ok(await t.api("POST", `/earnings/${fee.id}/receive`, { at: new Date().toISOString(), amount: 9000, ref: "UTR1" }));
   const pub = ok(await t.call("GET", `/public/invoice/${a.token}`));
-  assert.equal(pub.status, "paid"); assert.equal(pub.payable, 9000); assert.equal(pub.issuer.pan, "TESTPAN"); assert.equal(pub.bill_to.name, "Invoice Co");
+  assert.equal(pub.status, "paid"); assert.equal(pub.payable, 9000); assert.equal(pub.issuer.pan, "TESTPAN"); assert.equal(pub.bill_to.name, "Invoice Co Pvt Ltd"); assert.equal(pub.bill_to.address, "Mumbai 400001");
   assert.equal((await t.call("GET", `/public/invoice/nope`)).status, 404);
   assert.equal(ok(await t.api("GET", `/views/deals/${d.id}`)).invoices.length, 3);
 });

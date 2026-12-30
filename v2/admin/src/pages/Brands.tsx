@@ -37,7 +37,9 @@ export function BrandPage() {
     <div className="cols"><div className="stack">
       <Card title="Brand" right={!edit && <button onClick={() => setEdit(true)}>✏️ Edit</button>}>
         {edit ? <BrandForm b={b} onDone={() => setEdit(false)} /> : <KV rows={[["Instagram", b.instagram], ["Website", b.website && <Ext href={b.website} />], ["Tracked link", b.go_code ? `shubhkaprateek.com/go/${b.go_code}` : ""], ["It sends people to", b.target && <Ext href={b.target} />],
-          ["Discount code", b.coupon && `${b.coupon.code} · ${b.coupon.offer}${b.coupon.until ? ` · until ${fmtDay(b.coupon.until, true)}` : ""}`], ["Followers", b.followers?.toLocaleString("en-IN")], ["Ad library", b.ad_library && <Ext href={b.ad_library} />], ["Report page number", b.number], ["Notes", b.notes]]} />}
+          ["Discount code", b.coupon && `${b.coupon.code} · ${b.coupon.offer}${b.coupon.until ? ` · until ${fmtDay(b.coupon.until, true)}` : ""}`], ["Followers", b.followers?.toLocaleString("en-IN")], ["Ad library", b.ad_library && <Ext href={b.ad_library} />], ["Report page number", b.number], ["Notes", b.notes],
+          ["🧾 Billing name", b.legal_name], ["🧾 Billing address", b.address], ["🧾 GSTIN", b.gstin], ["🧾 Billing email", b.billing_email]]} />}
+        {!edit && !b.address && <p className="muted small" style={{ margin: "6px 0 0" }}>🧾 No billing details yet — press ✏️ Edit to add their company name, address and GSTIN for invoices.</p>}
         {edit && all.data && <div className="row small"><span className="muted">Duplicate brand?</span><select id="mergeinto" defaultValue="" style={{ width: "auto" }}><option value="">Merge into…</option>{all.data.filter(x => x.id !== b.id).map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
           <Act className="danger" confirm="Move all its deals + products into the chosen brand and delete this one?" run={async () => { const into = +(document.getElementById("mergeinto") as HTMLSelectElement).value; if (!into) throw new Error("Pick a brand"); await api("POST", `/brands/${b.id}/merge`, { into }); nav(`/brands/${into}`); }}>Merge</Act></div>}
       </Card>
@@ -50,7 +52,8 @@ export function BrandPage() {
 }
 
 function BrandForm({ b, onDone }: { b: Brand; onDone: () => void }) {
-  const { d, f } = useDraft({ name: b.name, instagram: b.instagram || "", website: b.website || "", landing_url: b.landing_url || "", go_code: b.go_code || "", ad_library: b.ad_library || "", followers: b.followers ?? "", coupon_code: b.coupon_code || "", coupon_offer: b.coupon_offer || "", coupon_until: b.coupon_until || "", notes: b.notes || "" });
+  const { d, f } = useDraft({ name: b.name, instagram: b.instagram || "", website: b.website || "", landing_url: b.landing_url || "", go_code: b.go_code || "", ad_library: b.ad_library || "", followers: b.followers ?? "", coupon_code: b.coupon_code || "", coupon_offer: b.coupon_offer || "", coupon_until: b.coupon_until || "", notes: b.notes || "",
+    legal_name: b.legal_name || "", address: b.address || "", gstin: b.gstin || "", billing_email: b.billing_email || "" });
   const toast = useToast();
   return <form className="stack" onSubmit={async e => { e.preventDefault(); try { await api("PATCH", `/brands/${b.id}`, clean(d as any, ["followers"])); toast("Saved"); onDone(); } catch (x: any) { toast("⚠ " + x.message); } }}>
     <div className="grid2"><label className="f">Name<small>use their Instagram name</small><input {...f("name")} required /></label><label className="f">Instagram<input {...f("instagram")} placeholder="@brand" /></label>
@@ -59,6 +62,10 @@ function BrandForm({ b, onDone }: { b: Brand; onDone: () => void }) {
       <label className="f">🏷️ Discount code<input {...f("coupon_code")} placeholder="SKP10" /></label><label className="f">What it gives<input {...f("coupon_offer")} placeholder="10% off" /></label>
       <label className="f">Valid until<input type="date" {...f("coupon_until")} /></label><label className="f">Ad library link<input {...f("ad_library")} /></label></div>
     <label className="f">Notes<textarea rows={2} {...f("notes")} /></label>
+    <h3 style={{ margin: "6px 0 0" }}>🧾 Billing details <span className="muted small">(printed on invoices to them)</span></h3>
+    <div className="grid2"><label className="f">Company name for invoices<small>e.g. "Legend of Toys Pvt Ltd" — empty = the brand name</small><input {...f("legal_name")} /></label>
+      <label className="f">GSTIN<small>if they have one</small><input {...f("gstin")} /></label>
+      <label className="f">Billing address<textarea rows={3} {...f("address")} /></label><label className="f">Billing / accounts email<input {...f("billing_email")} type="email" /></label></div>
     <div className="row"><button className="main">Save</button><button type="button" onClick={onDone}>Cancel</button>
       <label className="btn">🖼 {b.logo ? "Change logo" : "Upload logo"}<input type="file" accept="image/*" hidden onChange={async e => { const fl = e.target.files?.[0]; if (!fl) return; try { await api("POST", `/brands/${b.id}/logo`, { data: await fileToData(fl, { maxSide: 400 }) }); toast("Logo saved"); } catch (x: any) { toast("⚠ " + x.message); } }} /></label>
       {b.logo && <Act run={() => api("POST", `/brands/${b.id}/logo`, { remove: true })} done="Logo removed">Remove logo</Act>}</div>
