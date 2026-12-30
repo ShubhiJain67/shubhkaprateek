@@ -2,7 +2,7 @@
 import { Db, type Env, now } from "./db.ts";
 import { AppError } from "./http.ts";
 
-export type Entity = "deal" | "concept" | "brand" | "product" | "earning" | "reel" | "agency";
+export type Entity = "deal" | "concept" | "brand" | "product" | "earning" | "reel" | "agency" | "lead";
 export interface Ref { type: Entity; id: number }
 
 // ───────────── history

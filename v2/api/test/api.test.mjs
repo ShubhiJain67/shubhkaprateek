@@ -237,6 +237,7 @@ test("leads: the inbox job creates agency + POC + deal + history; followed up hi
   today = ok(await t.api("GET", "/views/today")); assert.ok(today.reply_first.some(l => l.id === r.lead_id), "back when they message");
   ok(await t.api("POST", "/leads/ingest", { items: [{ ...item, our_at: new Date(Date.now() + 120e3).toISOString() }] }));
   today = ok(await t.api("GET", "/views/today")); assert.ok(!today.reply_first.some(l => l.id === r.lead_id), "our reply counts as followed up");
+  const lh = ok(await t.api("GET", `/leads/${r.lead_id}/history`)); assert.ok(lh.some(h => /We replied on Instagram/.test(h.text)) && lh.some(h => /Instagram DM/.test(h.text)), "their messages and our replies are logged");
   const ag = ok(await t.api("GET", `/views/agencies/${deal.deal.agency_id}`)); assert.ok(ag.history.some(h => /Instagram DM/.test(h.text))); assert.equal(ag.pocs[0].name, "Riya Sharma");
 });
 

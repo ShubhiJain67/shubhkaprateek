@@ -45,8 +45,8 @@ export const packages = router()
   .delete("/:id", async c => { await c.var.db.run("DELETE FROM packages WHERE id = ?", idParam(c)); await bustPublic(c.env); return c.json({ ok: true }); });
 
 // ───────────── history + notes, on any entity
-const ENTITIES = ["deal", "concept", "brand", "product", "earning", "reel", "agency"] as const;
-const TABLE: Record<Entity, string> = { deal: "deals", concept: "concepts", brand: "brands", product: "products", earning: "earnings", reel: "reels", agency: "agencies" };
+const ENTITIES = ["deal", "concept", "brand", "product", "earning", "reel", "agency", "lead"] as const;
+const TABLE: Record<Entity, string> = { deal: "deals", concept: "concepts", brand: "brands", product: "products", earning: "earnings", reel: "reels", agency: "agencies", lead: "leads" };
 const parseRef = (s?: string) => { const m = String(s || "").match(/^(\w+):(\d+)$/); if (!m || !(ENTITIES as readonly string[]).includes(m[1])) throw new AppError("entity as type:id, e.g. deal:12"); return { type: m[1] as Entity, id: +m[2] }; };
 
 export const events = router()

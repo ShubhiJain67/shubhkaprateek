@@ -4,7 +4,7 @@ import { z } from "zod";
 import { router } from "../app.ts";
 import { Db, json, now } from "../lib/db.ts";
 import { AppError, body, idParam, notFound, opt, zMoney, zText } from "../lib/http.ts";
-import { logEvent } from "../lib/core.ts";
+import { logEvent, historyOf, type Entity } from "../lib/core.ts";
 import { brandIdFor } from "./brands.ts";
 import { createDeal, DEAL_TYPES } from "./deals.ts";
 
@@ -27,7 +27,7 @@ const Poc = z.object({ name: zText(80).min(1), role: opt(zText(80)), phone: opt(
 const Item = z.object({
   thread_key: zText(120).min(1), name: zText(120).min(1), handle: opt(zText(200)), folder: opt(z.enum(["primary", "general", "requests", "hidden"])),
   kind: z.enum(KINDS).default("other"), priority: z.number().int().min(1).max(5).default(2), summary: opt(zText(600)),
-  their_at: opt(z.string().datetime()), their_text: opt(zText(1000)), our_at: opt(z.string().datetime()),
+  their_at: opt(z.string().datetime()), their_text: opt(zText(1000)), our_at: opt(z.string().datetime()), our_text: opt(zText(1000)),
   // as many details as can be found (profile bio, website contact page): website, general email / phone go on a "Team" POC
   agency: z.object({ name: zText(80).min(1), instagram: opt(zText(200)), website: opt(zText(500)), email: opt(zText(120)), phone: opt(zText(40)), poc: Poc.optional() }).optional(),
   brand: z.object({ name: zText(80).min(1), instagram: opt(zText(200)), website: opt(zText(500)), email: opt(zText(120)), phone: opt(zText(40)), poc: Poc.optional() }).optional(),
@@ -72,13 +72,11 @@ export async function ingest(db: Db, v: z.infer<typeof Item>) {
   let id: number;
   if (old) { await db.update("leads", old.id, row); id = old.id; }
   else id = await db.insert("leads", { platform: "instagram", thread_key: v.thread_key, ...row, last_their_at: row.last_their_at ?? null, last_their_text: row.last_their_text ?? null, created_at: now() });
-  // already approved → a new message from them goes into the history of what it's linked to
-  if (fresh && old?.approved_at) {
-    const at = v.their_at ?? now(), text = dmText({ ...old, ...(row as any) });
-    if (old.agency_id) await logEvent(db, { on: { type: "agency", id: old.agency_id }, at, text });
-    if (old.brand_id) await logEvent(db, { on: { type: "brand", id: old.brand_id }, at, text });
-    if (old.deal_id) await logEvent(db, { on: { type: "deal", id: old.deal_id }, at, text });
-  }
+  // every new message — theirs or our reply — is logged on the lead, and (once approved) on what it's linked to
+  const linked = (old?.approved_at ? [["agency", old.agency_id], ["brand", old.brand_id], ["deal", old.deal_id]] : []).filter(([, x]) => x) as [Entity, number][];
+  const log = async (at: string, text: string) => { await logEvent(db, { on: { type: "lead", id }, at, text }); for (const [t, x] of linked) await logEvent(db, { on: { type: t, id: x }, at, text }); };
+  if (later(v.their_at, old?.last_their_at) || (!old && v.their_at)) await log(v.their_at!, dmText({ ...(old ?? {}), ...(row as any) } as any) + (v.their_text && v.summary ? ` — “${v.their_text.slice(0, 200)}”` : ""));
+  if (later(v.our_at, old?.last_our_at)) await log(v.our_at!, `💬 We replied on Instagram to ${v.name}${v.our_text ? `: “${v.our_text.slice(0, 200)}”` : ""}`);
   return { lead_id: id, status, new_message: fresh, needs_approval: !old?.approved_at };
 }
 
@@ -124,6 +122,7 @@ export const leads = router()
     if (!(await db.first("SELECT 1 FROM leads WHERE id = ?", id))) throw notFound("Lead");
     await db.update("leads", id, { ...v, updated_at: now() }); return c.json((await readLeads(db, "l.id = ?", id))[0]);
   })
+  .get("/:id/history", async c => c.json(await historyOf(c.var.db, { type: "lead", id: idParam(c) })))
   .post("/:id/approve", async c => {   // only you: makes the agency / brand / POCs / deal the lead proposes
     if (c.var.db.actor !== "you") throw new AppError("Only Shubhi approves leads", 403);
     const id = idParam(c), lead = await c.var.db.first<{ created_by: string | null }>("SELECT created_by FROM leads WHERE id = ?", id);

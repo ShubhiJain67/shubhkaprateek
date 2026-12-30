@@ -50,6 +50,12 @@ function chatLink(l: Lead) {
   </span>;
 }
 
+function LeadHistory({ id }: { id: number }) {
+  const [open, setOpen] = useState(false); const { data } = useGet<{ id: number; at: string; text: string }[]>(open ? `/leads/${id}/history` : null);
+  return <div className="small" style={{ marginTop: 4 }}><button className="ghost" onClick={() => setOpen(!open)}>{open ? "▾" : "▸"} History</button>
+    {open && (data ? (data.length ? <div className="list" style={{ marginTop: 4 }}>{data.map(h => <div key={h.id} className="sub">{fmtDay(h.at)} {fmtTime(h.at)} · {h.text}</div>)}</div> : <div className="sub">Nothing logged yet.</div>) : <div className="sub">Loading…</div>)}</div>;
+}
+
 export function LeadRow({ l }: { l: Lead }) {
   return <div className="item" style={{ alignItems: "flex-start" }}>
     <span style={{ minWidth: 0, flex: 1 }}>
@@ -60,6 +66,7 @@ export function LeadRow({ l }: { l: Lead }) {
       <span className="sub">{l.last_their_at ? `they wrote ${fmtDay(l.last_their_at)} ${fmtTime(l.last_their_at)}` : ""}
         {l.approved_at && <> · ✅ approved</>}{l.agency_id && <> · <Link to={`/agencies/${l.agency_id}`}>🏢 {l.agency}</Link></>}{l.brand_id && <> · <Link to={`/brands/${l.brand_id}`}>🏷️ {l.brand}</Link></>}{l.deal_id && <> · <Link to={`/deals/${l.deal_id}`}>🤝 deal</Link></>}</span>
       <Proposal l={l} />
+      <LeadHistory id={l.id} />
     </span>
     <span className="row" style={{ flexShrink: 0 }}>
       {!l.approved_at && l.status !== "dismissed" && <Act className="main" run={() => api("POST", `/leads/${l.id}/approve`)} done="✅ Approved — added to your dashboard">✅ Approve</Act>}
