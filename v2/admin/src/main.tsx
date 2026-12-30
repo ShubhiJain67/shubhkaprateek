@@ -12,6 +12,7 @@ import { Brands, BrandPage } from "./pages/Brands";
 import { Agencies, AgencyPage } from "./pages/Agencies";
 import { Invoices, InvoicePage, MyDetails } from "./pages/Invoices";
 import { Leads } from "./pages/Leads";
+import { Activity } from "./pages/Activity";
 import { Products } from "./pages/Products";
 import { Categories } from "./pages/Categories";
 import { Reels } from "./pages/Reels";
@@ -30,7 +31,7 @@ function Login({ onIn }: { onIn: () => void }) {
 }
 
 const NAV: [string, string, string][] = [["", "🏠 Today", ""], ["calendar", "📅 Calendar", ""], ["leads", "📩 Leads", "Work"], ["deals", "🤝 Deals", ""], ["content", "🎬 Content", ""], ["earnings", "💰 Earnings", ""], ["invoices", "🧾 Invoices", ""], ["me", "👤 My details", ""],
-  ["agencies", "🏢 Agencies", ""], ["brands", "🏷️ Brands", "Catalogue"], ["products", "🛍 Products", ""], ["categories", "🗂 Categories", ""], ["reels", "🎞 Reels", ""], ["mediakit", "📄 Media kit", "Pages"], ["settings", "⚙️ Settings", ""]];
+  ["agencies", "🏢 Agencies", ""], ["brands", "🏷️ Brands", "Catalogue"], ["products", "🛍 Products", ""], ["categories", "🗂 Categories", ""], ["reels", "🎞 Reels", ""], ["mediakit", "📄 Media kit", "Pages"], ["activity", "🧾 Who added what", ""], ["settings", "⚙️ Settings", ""]];
 
 function Shell() {
   const [open, setOpen] = useState(false), loc = useLocation();
@@ -52,7 +53,7 @@ function Shell() {
         <Route path="/calendar" element={<Calendar />} />
         <Route path="/deals" element={<Deals />} /><Route path="/deals/new" element={<NewDeal />} /><Route path="/deals/:id" element={<DealPage />} />
         <Route path="/content" element={<Content />} /><Route path="/content/:id" element={<ConceptPage />} />
-        <Route path="/leads" element={<Leads />} /><Route path="/me" element={<MyDetails />} /><Route path="/invoices" element={<Invoices />} /><Route path="/invoices/:id" element={<InvoicePage />} />
+        <Route path="/leads" element={<Leads />} /><Route path="/activity" element={<Activity />} /><Route path="/me" element={<MyDetails />} /><Route path="/invoices" element={<Invoices />} /><Route path="/invoices/:id" element={<InvoicePage />} />
         <Route path="/agencies" element={<Agencies />} /><Route path="/agencies/:id" element={<AgencyPage />} />
         <Route path="/brands" element={<Brands />} /><Route path="/brands/:id" element={<BrandPage />} />
         <Route path="/products" element={<Products />} /><Route path="/products/:id" element={<Products />} />

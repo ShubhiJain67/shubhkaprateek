@@ -233,6 +233,19 @@ test("leads: the inbox job creates agency + POC + deal + history; followed up hi
   const ag = ok(await t.api("GET", `/views/agencies/${deal.deal.agency_id}`)); assert.ok(ag.history.some(h => /Instagram DM/.test(h.text))); assert.equal(ag.pocs[0].name, "Riya Sharma");
 });
 
+test("who made what: Claude's and the job's records are marked; they can't delete or merge", async () => {
+  const claude = (m, p, b) => t.call(m, "/api/v1" + p, b, { "X-Actor": "claude" });
+  const a = ok(await claude("POST", "/agencies", { name: "Made By Claude Co" }), 201);
+  const mine = ok(await t.api("POST", "/agencies", { name: "Made By Shubhi Co" }), 201);
+  assert.equal(a.created_by, "claude"); assert.equal(mine.created_by, "you");
+  assert.equal((await claude("DELETE", `/agencies/${mine.id}`)).status, 403, "Claude can't delete");
+  assert.equal((await t.call("POST", "/api/v1/brands/1/merge", { into: 2 }, { "X-Actor": "job" })).status, 403, "the job can't merge");
+  const act = ok(await t.api("GET", "/views/activity?by=claude"));
+  assert.ok(act.made.some(x => x.kind === "agency" && x.label === "Made By Claude Co")); assert.ok(!act.made.some(x => x.label === "Made By Shubhi Co"));
+  assert.ok(act.history.some(h => /Added/.test(h.label)), "its history line is Claude's too");
+  ok(await t.api("DELETE", `/agencies/${mine.id}`));   // you still can
+});
+
 test("can't post without a link, and a deal can't close with a posted piece missing its link", async () => {
   const d = ok(await t.api("POST", "/deals", { brand: "Link Check Co", deliverables: [{ kind: "story", qty: 1 }], needs_product: false }), 201);
   ok(await t.api("POST", `/deals/${d.id}/move`, { to: "confirmed" }));

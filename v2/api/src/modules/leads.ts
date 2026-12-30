@@ -28,8 +28,9 @@ const Item = z.object({
   thread_key: zText(120).min(1), name: zText(120).min(1), handle: opt(zText(200)), folder: opt(z.enum(["primary", "general", "requests", "hidden"])),
   kind: z.enum(KINDS).default("other"), priority: z.number().int().min(1).max(5).default(2), summary: opt(zText(600)),
   their_at: opt(z.string().datetime()), their_text: opt(zText(1000)), our_at: opt(z.string().datetime()),
-  agency: z.object({ name: zText(80).min(1), instagram: opt(zText(200)), poc: Poc.optional() }).optional(),
-  brand: z.object({ name: zText(80).min(1), instagram: opt(zText(200)), poc: Poc.optional() }).optional(),
+  // as many details as can be found (profile bio, website contact page): website, general email / phone go on a "Team" POC
+  agency: z.object({ name: zText(80).min(1), instagram: opt(zText(200)), website: opt(zText(500)), email: opt(zText(120)), phone: opt(zText(40)), poc: Poc.optional() }).optional(),
+  brand: z.object({ name: zText(80).min(1), instagram: opt(zText(200)), website: opt(zText(500)), email: opt(zText(120)), phone: opt(zText(40)), poc: Poc.optional() }).optional(),
   brief: z.object({ type: z.enum(DEAL_TYPES).default("collab"), fee: opt(zMoney), deliverables: z.array(z.object({ kind: z.enum(["reel", "post", "story", "other"]), qty: z.number().int().min(1).max(30).default(1), label: opt(zText(120)) })).max(10).optional() }).optional(),
 });
 
@@ -54,11 +55,15 @@ export async function ingest(db: Db, v: z.infer<typeof Item>) {
   const fresh = later(v.their_at, old?.last_their_at) || (!old && !v.their_at);
   const made: Record<string, unknown> = {};
   let agency_id = old?.agency_id ?? null, brand_id = old?.brand_id ?? null, deal_id = old?.deal_id ?? null;
-  if (v.agency) { const a = await agencyFor(db, v.agency); agency_id = a.id; if (a.created) made.agency = v.agency.name; if (v.agency.poc) await pocFor(db, { agency_id }, v.agency.poc); }
+  const team = async (owner: { brand_id?: number; agency_id?: number }, x: { email?: string | null; phone?: string | null }) => { if (x.email || x.phone) await pocFor(db, owner, { name: "Team", role: "General contact", email: x.email ?? null, phone: x.phone ?? null }); };
+  if (v.agency) { const a = await agencyFor(db, v.agency); agency_id = a.id; if (a.created) made.agency = v.agency.name; if (v.agency.poc) await pocFor(db, { agency_id }, v.agency.poc);
+    if (v.agency.website) await db.run("UPDATE agencies SET website = ? WHERE id = ? AND (website IS NULL OR website = '')", v.agency.website, agency_id); await team({ agency_id }, v.agency); }
   if (v.brand) {
     const before = await db.first<{ id: number }>("SELECT id FROM brands WHERE lower(name) = lower(?)", v.brand.name.trim());
     brand_id = await brandIdFor(db, v.brand.name); if (!before) made.brand = v.brand.name;
     const ig = handleOf(v.brand.instagram); if (ig) await db.run("UPDATE brands SET instagram = ? WHERE id = ? AND (instagram IS NULL OR instagram = '')", ig, brand_id);
+    if (v.brand.website) await db.run("UPDATE brands SET website = ? WHERE id = ? AND (website IS NULL OR website = '')", v.brand.website, brand_id);
+    await team({ brand_id }, v.brand);
     if (v.brand.poc && !v.agency) await pocFor(db, { brand_id }, v.brand.poc);
   }
   // a real brief with a named brand becomes a New deal (once per lead)

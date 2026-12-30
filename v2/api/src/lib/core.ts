@@ -15,8 +15,8 @@ export async function logEvent(db: Db, e: EventIn): Promise<number> {
 }
 /** an entity's history: its own events + events that point at it (a concept's lines on its deal) */
 export async function historyOf(db: Db, ref: Ref) {
-  const rows = await db.all<{ id: number; entity_type: string; entity_id: number; at: string; kind: string; text: string; files: string | null }>(
-    `SELECT e.id, e.entity_type, e.entity_id, e.at, e.kind, e.text, (SELECT json_group_array(media_key) FROM event_files f WHERE f.event_id = e.id) AS files
+  const rows = await db.all<{ id: number; entity_type: string; entity_id: number; at: string; kind: string; text: string; files: string | null; created_by: string | null }>(
+    `SELECT e.id, e.entity_type, e.entity_id, e.at, e.kind, e.text, e.created_by, (SELECT json_group_array(media_key) FROM event_files f WHERE f.event_id = e.id) AS files
        FROM events e WHERE (e.entity_type = ? AND e.entity_id = ?) OR (e.also_type = ? AND e.also_id = ?) ORDER BY e.at DESC, e.id DESC LIMIT 500`,
     ref.type, ref.id, ref.type, ref.id);
   return rows.map(r => ({ ...r, files: (JSON.parse(r.files || "[]") as string[]).map(k => `/media/${k}`) }));

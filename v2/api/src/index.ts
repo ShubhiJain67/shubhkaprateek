@@ -25,7 +25,11 @@ import { migrateLegacy } from "./migrate-legacy.ts";
 
 const app = new Hono<AppEnv>();
 
-app.use("*", async (c, next) => { c.set("db", new Db(c.env.DB)); await next(); });
+// who is calling: the dashboard ("you"), Claude in a chat (X-Actor: claude), the daily inbox job (X-Actor: job), or the public site
+app.use("*", async (c, next) => {
+  const h = (c.req.header("X-Actor") || "").toLowerCase(), pub = !c.req.path.startsWith("/api/");
+  c.set("db", new Db(c.env.DB, pub ? "website" : h === "claude" ? "claude" : h === "job" ? "job" : "you")); await next();
+});
 app.use("*", cors({ origin: o => o, allowHeaders: ["Content-Type", "X-Passcode"], allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"], maxAge: 86400 }));
 
 app.onError((e, c) => {
@@ -43,6 +47,9 @@ const api = new Hono<AppEnv>();
 api.use("*", async (c, next) => {
   if (!c.env.ADMIN_PASSCODE) throw new AppError("No passcode set — run: npx wrangler secret put ADMIN_PASSCODE", 401);
   if (c.req.header("X-Passcode") !== c.env.ADMIN_PASSCODE) throw new AppError("Wrong passcode", 401);
+  // Claude and the inbox job never delete or merge: only Shubhi does, from the dashboard
+  if (c.var.db.actor !== "you" && (c.req.method === "DELETE" || /\/(merge|unpost)$/.test(c.req.path) || (c.req.method === "PUT" && c.req.path.endsWith("/categories"))))
+    throw new AppError("Only Shubhi can delete or merge — do it in the dashboard", 403);
   await next();
 });
 api.get("/ping", c => c.json({ ok: true }));

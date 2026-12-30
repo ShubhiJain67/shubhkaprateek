@@ -87,7 +87,7 @@ export function History({ entity, lines, note }: { entity: string; lines: Histor
     {note && <p className="muted small">{note}</p>}
     <div className="hist">{lines.length ? lines.map(l => <div key={l.id} className={`h ${l.kind}`}>
       <b className="d">{fmtDay(l.at)}<small>{fmtTime(l.at)}</small></b>
-      <span>{l.text}{l.files.map(f => /\.pdf$/i.test(f) ? <a key={f} className="file" href={media(f)} target="_blank" rel="noopener">📄 PDF</a> : <a key={f} href={media(f)} target="_blank" rel="noopener"><img className="note-img" src={media(f)} alt="" /></a>)}
+      <span>{(l as any).created_by === "claude" || (l as any).created_by === "job" ? <span className="by-ai" title={(l as any).created_by === "job" ? "Added by the daily inbox job" : "Added by Claude"}>🤖 </span> : null}{l.text}{l.files.map(f => /\.pdf$/i.test(f) ? <a key={f} className="file" href={media(f)} target="_blank" rel="noopener">📄 PDF</a> : <a key={f} href={media(f)} target="_blank" rel="noopener"><img className="note-img" src={media(f)} alt="" /></a>)}
         {l.kind === "note" && <Act className="x" run={() => api("DELETE", `/events/${l.id}`)} confirm="Delete this note?" done="Note deleted">✕</Act>}</span>
     </div>) : <p className="muted">Nothing yet.</p>}</div>
   </Card>;
@@ -103,3 +103,6 @@ export function useDraft<T extends object>(initial: T) {
 export function clean<T extends Record<string, any>>(o: T, numbers: string[] = []): T {
   const out: any = {}; for (const [k, v] of Object.entries(o)) out[k] = v === "" ? null : numbers.includes(k) && v != null ? Number(String(v).replace(/[^\d.]/g, "")) || null : v; return out;
 }
+
+/** 🤖 marker on anything Claude or the inbox job made */
+export const ByAI = ({ by }: { by?: string | null }) => by === "claude" || by === "job" ? <span className="pill by-ai" title={by === "job" ? "Added by the daily inbox job" : "Added by Claude"}>🤖 {by === "job" ? "Inbox job" : "Claude"}</span> : null;

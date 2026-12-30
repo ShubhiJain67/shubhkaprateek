@@ -148,3 +148,5 @@ a.item:hover { border-color: var(--accent); }
 .chips-row { gap: 6px; margin: -4px 0 10px; flex-wrap: wrap; }
 .chip-f { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 4px 12px; font-size: 13px; cursor: pointer; }
 .chip-f.on { border-color: var(--ink); background: var(--ink); color: #fff; } .chip-f.on .muted { color: #e9ddd5; }
+
+.pill.by-ai { background: #eef0ff; color: #4a4fb5; }

@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, fileToData, media, useGet } from "../api";
-import { Act, Card, Empty, Ext, History, KV, Loading, Page, clean, fmtDay, rupees, useToast } from "../ui/ui";
+import { Act, ByAI, Card, Empty, Ext, History, KV, Loading, Page, clean, fmtDay, rupees, useToast } from "../ui/ui";
 import { DealRow } from "./Today";
 import { PocsCard } from "./Pocs";
 import type { Agency, DealListItem, Earning, HistoryLine, Poc } from "../types";
@@ -14,7 +14,7 @@ export function Agencies() {
     {data.length ? <div className="tiles">{data.map(a => <Link key={a.id} to={`/agencies/${a.id}`} className="tile brand-tile">
       {a.logo ? <img className="brand-logo" src={media(a.logo)} alt="" /> : <span className="brand-logo none">{a.name.slice(0, 1).toUpperCase()}</span>}<b className="tile-name">{a.name}</b>
       {a.instagram && <span className="tile-sub">{a.instagram}</span>}
-      <span className="tile-tags">{a.deals ? <span className="pill">🤝 {a.deals}</span> : null}{a.pocs ? <span className="pill">👤 {a.pocs}</span> : null}</span></Link>)}</div>
+      <span className="tile-tags">{a.deals ? <span className="pill">🤝 {a.deals}</span> : null}{a.pocs ? <span className="pill">👤 {a.pocs}</span> : null}<ByAI by={a.created_by} /></span></Link>)}</div>
       : <Empty>No agencies yet. Add one here, or pick "+ New agency" on a deal.</Empty>}
   </Page>;
 }

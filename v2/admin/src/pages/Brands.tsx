@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, fileToData, media, useGet } from "../api";
-import { Act, Card, Empty, Ext, History, KV, Loading, Page, clean, fmtDay, rupees, useDraft, useToast } from "../ui/ui";
+import { Act, ByAI, Card, Empty, Ext, History, KV, Loading, Page, clean, fmtDay, rupees, useDraft, useToast } from "../ui/ui";
 import { DealRow } from "./Today";
 import { PocsCard } from "./Pocs";
 import type { Brand, DealListItem, Earning, Poc, Product, Reel } from "../types";
@@ -16,7 +16,7 @@ export function Brands() {
       {b.logo ? <img className="brand-logo" src={media(b.logo)} alt="" /> : <span className="brand-logo none">{b.name.slice(0, 1).toUpperCase()}</span>}
       <b className="tile-name">{b.name}</b>
       {(b.instagram || b.followers) && <span className="tile-sub">{b.instagram}{b.instagram && b.followers ? " · " : ""}{b.followers ? `${b.followers.toLocaleString("en-IN")} followers` : ""}</span>}
-      <span className="tile-tags">{b.deals ? <span className="pill">🤝 {b.deals}</span> : null}{b.products ? <span className="pill">🛍 {b.products}</span> : null}{b.coupon ? <span className="pill">🏷️ {b.coupon.code}</span> : null}{b.go_code ? <span className="pill">🔗</span> : null}</span>
+      <span className="tile-tags">{b.deals ? <span className="pill">🤝 {b.deals}</span> : null}{b.products ? <span className="pill">🛍 {b.products}</span> : null}{b.coupon ? <span className="pill">🏷️ {b.coupon.code}</span> : null}{b.go_code ? <span className="pill">🔗</span> : null}<ByAI by={b.created_by} /></span>
     </Link>)}</div>
   </Page>;
 }

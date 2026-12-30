@@ -3,11 +3,11 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api, useGet } from "../api";
-import { Act, Card, Empty, Loading, Page, fmtDay, fmtTime } from "../ui/ui";
+import { Act, ByAI, Card, Empty, Loading, Page, fmtDay, fmtTime } from "../ui/ui";
 
 export interface Lead { id: number; thread_key: string; handle: string | null; name: string; folder: string | null; kind: string; priority: number; summary: string | null;
   last_their_at: string | null; last_their_text: string | null; last_our_at: string | null; status: "open" | "followed_up" | "dismissed";
-  brand_id: number | null; agency_id: number | null; deal_id: number | null; brand: string | null; agency: string | null }
+  brand_id: number | null; agency_id: number | null; deal_id: number | null; brand: string | null; agency: string | null; created_by?: string | null }
 export const LEAD_KIND: Record<string, string> = { paid: "💰 Paid", barter: "🎁 Barter", collab: "🤝 Collab", ugc: "📹 UGC", pr: "📦 PR", shoutout: "📢 Shoutout", campaign: "📣 Campaign", rate_ask: "💬 Asked rates", other: "✉️ Other" };
 const FOLDER: Record<string, string> = { primary: "Primary", general: "General", requests: "Request", hidden: "Hidden request" };
 
@@ -15,7 +15,7 @@ export function LeadRow({ l }: { l: Lead }) {
   return <div className="item" style={{ alignItems: "flex-start" }}>
     <span style={{ minWidth: 0, flex: 1 }}>
       <span className="main-t">{"🔥".repeat(Math.max(0, l.priority - 3))}{l.name}</span> {l.handle && <a className="small" href={`https://www.instagram.com/${l.handle.replace(/^@/, "")}/`} target="_blank" rel="noopener">{l.handle}</a>}
-      {" "}<span className="pill">{LEAD_KIND[l.kind] || l.kind}</span>{l.folder && l.folder !== "primary" && <span className="pill">📥 {FOLDER[l.folder]}</span>}<br />
+      {" "}<span className="pill">{LEAD_KIND[l.kind] || l.kind}</span>{l.folder && l.folder !== "primary" && <span className="pill">📥 {FOLDER[l.folder]}</span>}<ByAI by={l.created_by} /><br />
       {l.summary && <span className="small">{l.summary}</span>}
       {l.last_their_text && <><br /><span className="sub">“{l.last_their_text.slice(0, 160)}{l.last_their_text.length > 160 ? "…" : ""}”</span></>}<br />
       <span className="sub">{l.last_their_at ? `they wrote ${fmtDay(l.last_their_at)} ${fmtTime(l.last_their_at)}` : ""}

@@ -21,7 +21,7 @@ async function dealList(db: Db, where = "1 = 1", ...args: unknown[]) {
     FROM deals d JOIN brands b ON b.id = d.brand_id LEFT JOIN agencies a ON a.id = d.agency_id WHERE ${where} ORDER BY d.updated_at DESC`, ...args);
   const stages = await stagesFor(db, rows);
   const next = await db.all<{ deal_id: number; d: string }>(`SELECT deal_id, MIN(COALESCE(post_on, shoot_on)) AS d FROM concepts WHERE deal_id IS NOT NULL AND status NOT IN ('posted','dropped') GROUP BY deal_id`);
-  return rows.map(d => ({ id: d.id, brand_id: d.brand_id, brand: d.brand, logo: d.logo_key ? `/media/${d.logo_key}` : null, type: d.type, package: d.package, fee: d.fee, status: d.status, agency_id: d.agency_id, agency: d.agency, paid_by: d.paid_by, handover_via: d.handover_via,
+  return rows.map(d => ({ id: d.id, brand_id: d.brand_id, brand: d.brand, logo: d.logo_key ? `/media/${d.logo_key}` : null, type: d.type, package: d.package, fee: d.fee, status: d.status, agency_id: d.agency_id, agency: d.agency, paid_by: d.paid_by, handover_via: d.handover_via, created_by: (d as any).created_by ?? null,
     stage: stages.get(d.id)!, post_by: d.post_by, payment_due: d.payment_due, next_date: next.find(n => n.deal_id === d.id)?.d ?? d.post_by, updated_at: d.updated_at, created_at: d.created_at }));
 }
 
@@ -126,6 +126,19 @@ export const views = router()
       WHERE e.status <> 'cancelled' AND e.deal_id IN (SELECT id FROM deals WHERE agency_id = ?) ORDER BY e.earned_on DESC`, id);
     const cuts = await db.first<{ known: number; total: number }>("SELECT COUNT(agency_cut) AS known, COALESCE(SUM(agency_cut), 0) AS total FROM deals WHERE agency_id = ?", id);
     return c.json({ agency: a, pocs: await pocsOf(db, "agency_id = ?", id), deals, earnings, cuts, history: await historyOf(db, { type: "agency", id }) });
+  })
+  // ── Activity: what was added, by whom (you / Claude / the inbox job / the website)
+  .get("/activity", async c => {
+    const db = c.var.db, by = c.req.query("by") || "claude", w = by === "all" ? "created_by IS NOT NULL" : "created_by = ?", a = by === "all" ? [] : [by];
+    const parts = [["brand", "brands", "name", "'/brands/' || id"], ["agency", "agencies", "name", "'/agencies/' || id"], ["poc", "pocs", "name || COALESCE(' · ' || role, '')", "CASE WHEN agency_id IS NOT NULL THEN '/agencies/' || agency_id ELSE '/brands/' || brand_id END"],
+      ["deal", "deals", "(SELECT name FROM brands b WHERE b.id = brand_id)", "'/deals/' || id"], ["content", "concepts", "title", "'/content/' || id"], ["product", "products", "name", "'/products/' || id"],
+      ["lead", "leads", "name || COALESCE(' — ' || summary, '')", "'/leads'"], ["invoice", "invoices", "COALESCE(number, 'Draft') || ' · ' || bill_to_name", "'/invoices/' || id"]];
+    const made = (await Promise.all(parts.map(([kind, t, label, link]) =>   // one query per table (D1 caps UNIONs)
+      db.all<{ at: string }>(`SELECT '${kind}' AS kind, id, ${label} AS label, ${link} AS link, created_by, created_at AS at FROM ${t} WHERE ${w} ORDER BY created_at DESC LIMIT 200`, ...a))))
+      .flat().sort((x, y) => y.at.localeCompare(x.at)).slice(0, 400);
+    const notes = await db.all(`SELECT 'history' AS kind, id, text AS label, entity_type, entity_id, created_by, created_at AS at FROM events WHERE ${w} AND kind <> 'status' ORDER BY created_at DESC LIMIT 400`, ...a);
+    const linkOf = (t: string, id: number) => ({ deal: `/deals/${id}`, concept: `/content/${id}`, brand: `/brands/${id}`, agency: `/agencies/${id}`, product: `/products/${id}` } as Record<string, string>)[t] || null;
+    return c.json({ by, made, history: notes.map((n: any) => ({ ...n, link: linkOf(n.entity_type, n.entity_id) })) });
   })
   // ── Earnings summary
   .get("/earnings", async c => {

@@ -12,8 +12,12 @@ export const now = () => new Date().toISOString();
 export const today = (d = new Date()) => new Date(d.getTime() + 5.5 * 3600e3).toISOString().slice(0, 10);
 export const dayOf = (v?: string | null) => (v ? String(v).slice(0, 10) : null);
 
+export type Actor = "you" | "claude" | "job" | "website";
+/** tables whose rows remember who made them (created_by) */
+const TRACKED = new Set(["brands", "agencies", "pocs", "deals", "concepts", "products", "reels", "leads", "events", "invoices", "earnings"]);
+
 export class Db {
-  constructor(readonly d1: D1Database) {}
+  constructor(readonly d1: D1Database, readonly actor: Actor = "you") {}
   async all<T = Record<string, unknown>>(sql: string, ...args: unknown[]): Promise<T[]> {
     return ((await this.d1.prepare(sql).bind(...args).all<T>()).results ?? []) as T[];
   }
@@ -25,6 +29,7 @@ export class Db {
   }
   /** insert and return the new row id */
   async insert(table: string, row: Record<string, unknown>): Promise<number> {
+    if (TRACKED.has(table) && !("created_by" in row)) row = { ...row, created_by: this.actor };
     const keys = Object.keys(row);
     const r = await this.run(`INSERT INTO ${table} (${keys.join(", ")}) VALUES (${keys.map(() => "?").join(", ")})`, ...keys.map(k => norm(row[k])));
     return Number(r.meta.last_row_id);
