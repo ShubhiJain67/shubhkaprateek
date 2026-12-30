@@ -34,6 +34,67 @@
     ]
   },
   {
+    "id": "christmas",
+    "name": "Christmas & festive",
+    "emoji": "🎄",
+    "theme": true,
+    "keywords": [
+      "christmas",
+      "xmas",
+      "santa",
+      "tinsel",
+      "bauble",
+      "baubles",
+      "festive",
+      "garland"
+    ]
+  },
+  {
+    "id": "harry-potter",
+    "name": "Harry Potter",
+    "emoji": "🧙‍♂️",
+    "theme": true,
+    "keywords": [
+      "harry",
+      "hogwartz",
+      "dumbledore",
+      "candle"
+    ]
+  },
+  {
+    "id": "date-night",
+    "name": "Couple date night",
+    "emoji": "💑",
+    "theme": true,
+    "keywords": [
+      "couple",
+      "date night",
+      "for two",
+      "2 player",
+      "two player"
+    ]
+  },
+  {
+    "id": "gifts",
+    "name": "Surprise gift ideas",
+    "emoji": "🎁",
+    "theme": true,
+    "keywords": [
+      "gift",
+      "surprise",
+      "hamper",
+      "wrapping",
+      "wrap",
+      "packing paper",
+      "gift bag",
+      "bow",
+      "bows",
+      "ribbon",
+      "gift box",
+      "tissue paper"
+    ]
+  },
+  {
     "id": "games",
     "name": "Games",
     "emoji": "🎮",
@@ -90,7 +151,7 @@
       },
       {
         "id": "figures",
-        "name": "Figures & bobbleheads",
+        "name": "Collectibles & figures",
         "keywords": [
           "figure",
           "figurine",
@@ -125,12 +186,23 @@
         "id": "plushies",
         "name": "Plushies",
         "keywords": []
+      },
+      {
+        "id": "outdoor-play",
+        "name": "Outdoor & play",
+        "keywords": [
+          "bubble",
+          "bubbles",
+          "outdoor",
+          "kite",
+          "water gun"
+        ]
       }
     ]
   },
   {
     "id": "clothing",
-    "name": "Wear",
+    "name": "Wear & care",
     "emoji": "👕",
     "sub": [
       {
@@ -214,6 +286,18 @@
           "car accessory",
           "air freshener"
         ]
+      },
+      {
+        "id": "self-care",
+        "name": "Self-care",
+        "keywords": [
+          "teeth",
+          "whitening",
+          "toothpaste",
+          "skincare",
+          "grooming",
+          "self care"
+        ]
       }
     ]
   },
@@ -224,7 +308,7 @@
     "sub": [
       {
         "id": "bedding",
-        "name": "Comforters & blankets",
+        "name": "Bed & sleep",
         "keywords": [
           "comforter",
           "blanket",
@@ -234,7 +318,9 @@
           "duvet",
           "pillow",
           "cushion",
-          "throw"
+          "throw",
+          "mattress",
+          "sleep"
         ]
       },
       {
@@ -257,7 +343,7 @@
       },
       {
         "id": "lighting",
-        "name": "Lights & gadgets",
+        "name": "Lights & lamps",
         "keywords": [
           "lamp",
           "night light",
@@ -266,6 +352,16 @@
           "fairy lights",
           "light",
           "lights"
+        ]
+      },
+      {
+        "id": "car-desk",
+        "name": "Car & desk décor",
+        "keywords": [
+          "car",
+          "dashboard",
+          "desk",
+          "showpiece"
         ]
       }
     ]
@@ -286,39 +382,6 @@
       "clay",
       "coloring",
       "colouring"
-    ]
-  },
-  {
-    "id": "date-night",
-    "name": "Couple date night",
-    "emoji": "💑",
-    "theme": true,
-    "keywords": [
-      "couple",
-      "date night",
-      "for two",
-      "2 player",
-      "two player"
-    ]
-  },
-  {
-    "id": "gifts",
-    "name": "Surprise gift ideas",
-    "emoji": "🎁",
-    "theme": true,
-    "keywords": [
-      "gift",
-      "surprise",
-      "hamper",
-      "wrapping",
-      "wrap",
-      "packing paper",
-      "gift bag",
-      "bow",
-      "bows",
-      "ribbon",
-      "gift box",
-      "tissue paper"
     ]
   },
   {
@@ -364,18 +427,6 @@
       "rc",
       "circuit",
       "buzzer"
-    ]
-  },
-  {
-    "id": "harry-potter",
-    "name": "Harry Potter",
-    "emoji": "🧙‍♂️",
-    "theme": true,
-    "keywords": [
-      "harry",
-      "hogwartz",
-      "dumbledore",
-      "candle"
     ]
   }
 ]

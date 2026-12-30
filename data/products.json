@@ -106,7 +106,7 @@
     "name": "Deadpool Car Accessory",
     "brand": "",
     "category": [
-      "fashion-accessories",
+      "car-desk",
       "marvel",
       "quirky"
     ],
@@ -191,8 +191,7 @@
     "brand": "The Souled Store",
     "category": [
       "topwear",
-      "marvel",
-      "gifts"
+      "marvel"
     ],
     "variants": [
       {
@@ -208,8 +207,7 @@
     "brand": "",
     "category": [
       "role-play",
-      "marvel",
-      "gifts"
+      "marvel"
     ],
     "variants": [
       {
@@ -225,8 +223,7 @@
     "brand": "Socksxpress",
     "category": [
       "footwear",
-      "marvel",
-      "gifts"
+      "marvel"
     ],
     "variants": [
       {
@@ -260,8 +257,7 @@
     "brand": "The Souled Store",
     "category": [
       "topwear",
-      "marvel",
-      "gifts"
+      "marvel"
     ],
     "variants": [
       {
@@ -294,8 +290,7 @@
     "brand": "The Souled Store",
     "category": [
       "topwear",
-      "marvel",
-      "gifts"
+      "marvel"
     ],
     "variants": [
       {
@@ -327,8 +322,7 @@
     "name": "Crocs",
     "brand": "Crocs",
     "category": [
-      "footwear",
-      "gifts"
+      "footwear"
     ],
     "variants": [
       {
@@ -361,8 +355,7 @@
     "brand": "",
     "category": [
       "figures",
-      "marvel",
-      "gifts"
+      "marvel"
     ],
     "variants": [
       {
@@ -378,8 +371,7 @@
     "brand": "",
     "category": [
       "bedding",
-      "marvel",
-      "gifts"
+      "marvel"
     ],
     "variants": [
       {
@@ -395,8 +387,7 @@
     "brand": "The Souled Store",
     "category": [
       "topwear",
-      "marvel",
-      "gifts"
+      "marvel"
     ],
     "variants": [
       {
@@ -464,8 +455,7 @@
     "brand": "The 7 Dots",
     "category": [
       "mugs",
-      "marvel",
-      "gifts"
+      "marvel"
     ],
     "variants": [
       {
@@ -531,8 +521,7 @@
     "brand": "The 7 Dots",
     "category": [
       "mugs",
-      "marvel",
-      "gifts"
+      "marvel"
     ],
     "variants": [
       {
@@ -616,8 +605,7 @@
     "name": "Flower Bubble Machine",
     "brand": "Samvardhan Mart",
     "category": [
-      "toys",
-      "gifts",
+      "outdoor-play",
       "quirky",
       "electronics"
     ],
@@ -668,7 +656,7 @@
     "name": "Credit Card - Magic Wand",
     "brand": "",
     "category": [
-      "toys",
+      "fashion-accessories",
       "quirky",
       "gifts"
     ],
@@ -716,6 +704,7 @@
     "name": "Jellico Luxe Gift Box",
     "brand": "Jellico",
     "category": [
+      "plushies",
       "gifts"
     ],
     "variants": [
@@ -732,6 +721,7 @@
     "brand": "",
     "category": [
       "building-sets",
+      "diy",
       "date-night"
     ],
     "variants": [
@@ -747,7 +737,7 @@
     "name": "Football Club",
     "brand": "Toujoo",
     "category": [
-      "games"
+      "board-games"
     ],
     "variants": [
       {
@@ -762,7 +752,7 @@
     "name": "Perfora Teeth Whitening Strips",
     "brand": "Perfora",
     "category": [
-      "quirky"
+      "self-care"
     ],
     "variants": [
       {
@@ -837,7 +827,8 @@
     "name": "Personalised Bunny – Oat, Beige Sweater",
     "brand": "Jellico",
     "category": [
-      "plushies"
+      "plushies",
+      "gifts"
     ],
     "variants": [
       {
@@ -852,7 +843,8 @@
     "name": "Book Lamp",
     "brand": "",
     "category": [
-      "lighting"
+      "lighting",
+      "gifts"
     ],
     "variants": [
       {
@@ -881,7 +873,9 @@
     "id": 66,
     "name": "Laxe Nature Ultra Latex Mattress",
     "brand": "SleepyHead",
-    "category": [],
+    "category": [
+      "bedding"
+    ],
     "variants": [
       {
         "name": "Default",
@@ -911,7 +905,8 @@
     "name": "Ferris Wheel - 3D Wooden Mechanical Puzzle Model",
     "brand": "Tac Tow",
     "category": [
-      "board-games"
+      "building-sets",
+      "diy"
     ],
     "variants": [
       {
@@ -956,7 +951,7 @@
     "name": "Christmas Tree 6ft",
     "brand": "",
     "category": [
-      "home"
+      "christmas"
     ],
     "variants": [
       {
@@ -971,7 +966,7 @@
     "name": "Baubles",
     "brand": "Tied Ribbons",
     "category": [
-      "home"
+      "christmas"
     ],
     "variants": [
       {
@@ -986,7 +981,8 @@
     "name": "Musical Climbing Santa Claus Toy",
     "brand": "Party Propz",
     "category": [
-      "home"
+      "christmas",
+      "quirky"
     ],
     "variants": [
       {
@@ -1001,7 +997,7 @@
     "name": "Pine Cones Tree Decoration",
     "brand": "Tied Ribbons",
     "category": [
-      "home"
+      "christmas"
     ],
     "variants": [
       {
@@ -1016,7 +1012,7 @@
     "name": "Christmas Tinsel Garland",
     "brand": "SATYAM KRAFT",
     "category": [
-      "home"
+      "christmas"
     ],
     "variants": [
       {
@@ -1031,7 +1027,7 @@
     "name": "Snow Tipped Green Heavy Christmas Strings",
     "brand": "ME & YOU",
     "category": [
-      "home"
+      "christmas"
     ],
     "variants": [
       {
@@ -1046,8 +1042,7 @@
     "name": "Santa Clause Ladder Musical Show",
     "brand": "fizzytech",
     "category": [
-      "toys",
-      "home"
+      "christmas"
     ],
     "variants": [
       {
@@ -1062,7 +1057,7 @@
     "name": "Pillar Candles",
     "brand": "SATYAM KRAFT",
     "category": [
-      "home"
+      "christmas"
     ],
     "variants": [
       {
@@ -1077,13 +1072,30 @@
     "name": "boAt Stone 190 Neo Limited Harry Potter Edition",
     "brand": "Boat-lifestyle",
     "category": [
-      "electronics"
+      "electronics",
+      "harry-potter"
     ],
     "variants": [
       {
         "name": "Default",
         "link": "https://www.boat-lifestyle.com/products/boat-stone-190-neo-harry-potter-edition?variant=51031748739170&country=IN&currency=INR&utm_source=BrandTeam&utm_medium=Google-Performance&utm_campaign=L%26F_Brand_Team_boAt_D2C_Pmax_AllProducts_AllUsers_Harry_Potter_09DEC26&gad_source=1&gad_campaignid=24614221322&gbraid=0AAAAADCnhlwoDRuCTqCdrPudK-eT48-VK&gclid=Cj0KCQiAofnYBhCxARIsANRuMWuQaF_ncp_HAf4I-CCKH4Z0hju-73CGgUP7t9dz3h3HEP8ftLz7B10aAqj-EALw_wcB",
         "image": "https://www.boat-lifestyle.com/cdn/shop/files/Gryffindor_38969c43-3552-444d-b835-dad45e36c8d7.jpg?v=1796028882"
+      }
+    ]
+  },
+  {
+    "id": 80,
+    "name": "L.O.T Build",
+    "brand": "Legend of Toys",
+    "category": [
+      "toys",
+      "building-sets"
+    ],
+    "variants": [
+      {
+        "name": "Default",
+        "link": "https://lottoys.in/r/in1965-202601193",
+        "image": "https://www.legendoftoys.com/cdn/shop/files/Asset_33_2x_ed3e1d1d-5a6d-4667-9ad4-b7bd28e389a4.webp?v=1793186604&width=1024"
       }
     ]
   },
@@ -1183,7 +1195,7 @@
     "variants": [
       {
         "name": "Default",
-        "link": "https://link.amazon/B0fHN8mky",
+        "link": "https://link.amazon/B0bDsuHB0",
         "image": "https://m.media-amazon.com/images/W/BW_MEDIAX_AVIF_MEASUREMENT_1306696-T4/images/I/81z8n4dW0wL._SL1500_.jpg"
       }
     ]
@@ -1196,13 +1208,31 @@
       "home",
       "lighting",
       "electronics",
-      "harry-potter"
+      "harry-potter",
+      "gifts"
     ],
     "variants": [
       {
         "name": "Default",
         "link": "https://link.amazon/B0fgAMV8Z",
         "image": "https://m.media-amazon.com/images/W/BW_MEDIAX_AVIF_MEASUREMENT_1306696-T4/images/I/61T4ZgwceVL._SL1080_.jpg"
+      }
+    ]
+  },
+  {
+    "id": 90,
+    "name": "Digitek (DP 150) 45W Portable LED High Difinition",
+    "brand": "Digitek",
+    "category": [
+      "home",
+      "lighting",
+      "electronics"
+    ],
+    "variants": [
+      {
+        "name": "Default",
+        "link": "https://www.digitek.net.in/products/digitek-dp-150-45w-portable-high-definition-led-projector?_pos=1&_psq=projector&_psid=3be8ba54f&_ss=e",
+        "image": "https://www.digitek.net.in/cdn/shop/files/DP-150PDF_page-0001.jpg?v=1785301373&width=2048"
       }
     ]
   }

@@ -265,6 +265,8 @@
     "No loud or overly promotional messaging.",
     "Content will focus on authentic couple moments, gifting, and surprises.",
     "Product gifting is separate from the collaboration fee.",
+    "Products that need building, assembly or setup — like brick sets, DIY kits or crafts — take extra hours of work, so that effort is charged separately and agreed before the shoot.",
+    "We do not run ads from our Instagram profile, but can share the content with you for your Meta Ads.",
     "Any additional deliverables or extended usage rights can be discussed separately.",
     "We do not guarantee any specific reach, views, engagement, impressions, or conversions.",
     "No refunds or additional deliverables will be provided based on content performance.",
@@ -296,6 +298,12 @@
     "DeccYpmSfkN"
   ],
   "brandCollabs": [
+    {
+      "brand": "Legend of Toys",
+      "code": "DhhkcnaSCCv",
+      "views": "",
+      "cover": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/cover-DhhkcnaSCCv.jpg"
+    },
     {
       "brand": "Apex Light",
       "code": "DgFaKMfyKZL",
@@ -420,94 +428,116 @@
   ],
   "brands": [
     {
+      "name": "Legend of Toys",
+      "link": "https://www.instagram.com/legendoftoys/",
+      "logo": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/logo-legend-of-toys-my8bb438.jpg"
+    },
+    {
       "name": "Apex Light",
-      "link": "https://www.instagram.com/apexlight.in/"
+      "link": "https://www.instagram.com/apexlight.in/",
+      "logo": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/logo-apex-light-my8bb6yv.jpg"
     },
     {
       "name": "HIM",
-      "link": ""
+      "link": "",
+      "logo": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/logo-him-my8b9w2f.jpg"
     },
     {
       "name": "Toujoo",
-      "link": "https://www.instagram.com/toujootoys/"
+      "link": "https://www.instagram.com/toujootoys/",
+      "logo": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/logo-toujoo-my8baoci.jpg"
     },
     {
       "name": "Tac Tow",
-      "link": "https://www.instagram.com/tactow.in/"
+      "link": "https://www.instagram.com/tactow.in/",
+      "logo": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/logo-tac-tow-my8baice.jpg"
     },
     {
       "name": "Quackapo",
-      "link": "https://www.instagram.com/quackapo/"
+      "link": "https://www.instagram.com/quackapo/",
+      "logo": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/logo-quackapo-my8bb0s9.jpg"
     },
     {
       "name": "SleepyHead",
-      "link": "https://www.instagram.com/sleepyheadhq/"
+      "link": "https://www.instagram.com/sleepyheadhq/",
+      "logo": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/logo-sleepyhead-my8b9z9p.jpg"
     },
     {
       "name": "Jellico",
-      "link": "https://www.instagram.com/jellico_in/"
+      "link": "https://www.instagram.com/jellico_in/",
+      "logo": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/logo-jellico-my8baujd.jpg"
     },
     {
       "name": "Perfora",
-      "link": "https://www.instagram.com/perforaofficial/"
+      "link": "https://www.instagram.com/perforaofficial/",
+      "logo": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/logo-perfora-my8bafbs.jpg"
     },
     {
       "name": "Samvardhan Mart",
-      "link": "https://www.instagram.com/samvardhan_mart/"
+      "link": "https://www.instagram.com/samvardhan_mart/",
+      "logo": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/logo-samvardhan-mart-my8bba8v.jpg"
     },
     {
       "name": "Blix",
-      "link": "https://www.instagram.com/blix.robotix/"
+      "link": "https://www.instagram.com/blix.robotix/",
+      "logo": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/logo-blix-my8b7ux5.jpg"
     },
     {
       "name": "Tipsytap",
-      "link": "https://www.instagram.com/tipsytap.co/"
+      "link": "https://www.instagram.com/tipsytap.co/",
+      "logo": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/logo-tipsytap-my8bbd5o.jpg"
     },
     {
       "name": "Play Retro",
-      "link": "https://www.instagram.com/playretro.india/"
+      "link": "https://www.instagram.com/playretro.india/",
+      "logo": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/logo-play-retro-my8bacis.jpg"
     },
     {
       "name": "Brickadda",
-      "link": "https://www.instagram.com/brickadda/"
+      "link": "https://www.instagram.com/brickadda/",
+      "logo": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/logo-brickadda-my8baldn.jpg"
     },
     {
       "name": "WonderBox",
-      "link": "https://www.instagram.com/thewondrbox/"
+      "link": "https://www.instagram.com/thewondrbox/",
+      "logo": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/logo-wonderbox-my8bargf.jpg"
     },
     {
       "name": "Storegenie",
-      "link": "https://www.instagram.com/storegenie.trends/"
+      "link": "https://www.instagram.com/storegenie.trends/",
+      "logo": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/logo-storegenie-my8ba2o8.jpg"
     },
     {
       "name": "Eazy Arts",
-      "link": "https://www.instagram.com/eazyartsin/"
+      "link": "https://www.instagram.com/eazyartsin/",
+      "logo": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/logo-eazy-arts-my8b9sn3.jpg"
     }
   ],
   "current": [
     {
+      "name": "Memorra",
+      "link": "",
+      "logo": ""
+    },
+    {
       "name": "Ocean Bloom Books",
-      "link": "https://www.instagram.com/oceanbloombooks/"
+      "link": "https://www.instagram.com/oceanbloombooks/",
+      "logo": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/logo-ocean-bloom-books-my8ba5zh.jpg"
     },
     {
       "name": "Foundation Gift",
-      "link": "https://www.instagram.com/foundation.gift/"
-    },
-    {
-      "name": "Little Chitti",
-      "link": "https://www.instagram.com/littlechitti/"
-    },
-    {
-      "name": "Legend of Toys",
-      "link": "https://www.instagram.com/legendoftoys/"
+      "link": "https://www.instagram.com/foundation.gift/",
+      "logo": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/logo-foundation-gift-my8ba9gk.jpg"
     },
     {
       "name": "KartDriftz",
-      "link": ""
+      "link": "",
+      "logo": ""
     },
     {
       "name": "Samvardhan Mart",
-      "link": "https://www.instagram.com/samvardhan_mart/"
+      "link": "https://www.instagram.com/samvardhan_mart/",
+      "logo": "https://shubhkaprateek-bot.shubhkaprateek.workers.dev/img/logo-samvardhan-mart-my8bba8v.jpg"
     }
   ]
 }
