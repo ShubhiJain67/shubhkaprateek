@@ -95,6 +95,19 @@ lines, shared across the deal's issued invoices oldest first. TDS % (optional) l
 (legal name, address, GSTIN, billing email) wherever it leaves them empty, and lists what's missing; issuing is refused until your name, PAN, address, a way to pay
 and one priced line are there, and freezes the details it shows. Your details live under 👤 My details (setting `invoice_profile`).
 
+## Conversations (leads)
+
+Every brand / agency chat is a **lead**, recorded as **steps of intent**, not raw messages: who (them / us / note), when, the intent (enquiry, brief, rates asked, rates sent,
+counter-offer, agreed, details, product shipped, content sent, feedback, payment, follow-up, declined), a plain-words summary, and the facts pulled out (₹, deliverables,
+deadline, product). The inbox job (7:34 AM / PM) writes them from Instagram (only newer steps are taken; a chat that is unread gets a preview-only step that the next run
+replaces — hidden, never deleted). You add WhatsApp / email / call steps or notes by hand, and conversations that started outside Instagram.
+
+Worked out, never stored: **ball** — reply needed (they wrote last) / follow-up due (we wrote last, no answer for 3 days, again at 7) / waiting; **stage** — lead / converted
+(approved) / declined / not relevant; **facts** (latest ₹, deliverables, deadline, product); **ready to convert** (an "agreed" step, nothing declined after). Approve / Convert
+makes the agency, brand, POCs and a New deal carrying the agreed fee, deliverables, post-by and product. The chat shows inside the deal's / brand's / agency's history.
+Each job run is logged (`job_runs`) and shown on Today and Conversations. `GET /leads?ball=&stage=`, `GET|POST /leads/:id/steps`, `POST /leads` (manual), `POST /leads/:id/outcome`,
+`GET /leads/steps?deal_id=|brand_id=|agency_id=`, `GET|POST /job-runs`.
+
 ## Earnings
 
 - **Deal fee**: created when a deal is confirmed (pending, due on `payment_due`). Received = date + transaction ref. This replaces `paid_on` / `txn_id`.

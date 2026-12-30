@@ -1,7 +1,8 @@
 import { useState } from "react";
+import { ChatHistory } from "./Chats";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, useGet } from "../api";
-import { todayIso, Act, Card, ConceptPill, Empty, Ext, History, KV, Loading, MOVE_BTN, Owed, Page, StagePill, TYPE, KIND, clean, fmtDay, rupees, useDraft, useToast } from "../ui/ui";
+import { todayIso, Act, Card, ConceptPill, Empty, Ext, KV, Loading, MOVE_BTN, Owed, Page, StagePill, TYPE, KIND, clean, fmtDay, rupees, useDraft, useToast } from "../ui/ui";
 import { DealRow } from "./Today";
 import type { Agency, Concept, Contact, DealItem, DealListItem, DealView, Deliverable, Kind, Package, Poc } from "../types";
 import { PocLinks } from "./Pocs";
@@ -165,7 +166,7 @@ export function DealPage() {
         <DealInvoices v={v} />
         <DealTerms v={v} />
       </div>
-      <div className="stack"><History entity={`deal:${d.id}`} lines={v.history} note="Includes everything that happened on its content." /></div>
+      <div className="stack"><ChatHistory q={`deal_id=${d.id}`} entity={`deal:${d.id}`} lines={v.history} note="Includes everything that happened on its content." /></div>
     </div>
   </Page>;
 }

@@ -1,7 +1,8 @@
 import { useState } from "react";
+import { ChatHistory } from "./Chats";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, fileToData, media, useGet } from "../api";
-import { Act, ByAI, Card, Empty, Ext, History, KV, Loading, Page, clean, fmtDay, rupees, useDraft, useToast } from "../ui/ui";
+import { Act, ByAI, Card, Empty, Ext, KV, Loading, Page, clean, fmtDay, rupees, useDraft, useToast } from "../ui/ui";
 import { DealRow } from "./Today";
 import { PocsCard } from "./Pocs";
 import type { Brand, DealListItem, Earning, Poc, Product, Reel } from "../types";
@@ -48,7 +49,7 @@ export function BrandPage() {
       <Card title={`Deals · ${v.deals.length}`}>{v.deals.length ? <div className="list">{v.deals.map(d => <DealRow key={d.id} d={d} />)}</div> : <Empty>No deals yet.</Empty>}</Card>
       <Card title={`Products · ${v.products.length}`}><div className="grid-cards">{v.products.map(p => <Link key={p.id} to={`/products/${p.id}`} className="mini"><img src={media(p.links[0]?.image)} alt="" style={{ aspectRatio: "1", objectFit: "cover", borderRadius: 8 }} /><span>{p.name}</span>{!p.visible && <span className="muted">🙈 not on the site</span>}</Link>)}</div></Card>
       {v.reels.length > 0 && <Card title={`Reels · ${v.reels.length}`}><div className="grid-cards">{v.reels.map(r => <a key={r.id} href={r.url} target="_blank" rel="noopener" className="mini">{r.cover && <img className="cover" src={media(r.cover)} alt="" />}<span>{r.title || r.ig_code}</span></a>)}</div></Card>}
-    </div><div className="stack"><History entity={`brand:${b.id}`} lines={v.history} /></div></div>
+    </div><div className="stack"><ChatHistory q={`brand_id=${b.id}`} entity={`brand:${b.id}`} lines={v.history} /></div></div>
   </Page>;
 }
 

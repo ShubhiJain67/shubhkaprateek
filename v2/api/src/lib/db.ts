@@ -14,7 +14,7 @@ export const dayOf = (v?: string | null) => (v ? String(v).slice(0, 10) : null);
 
 export type Actor = "you" | "claude" | "job" | "website";
 /** tables whose rows remember who made them (created_by) */
-const TRACKED = new Set(["brands", "agencies", "pocs", "deals", "concepts", "products", "reels", "leads", "events", "invoices", "earnings"]);
+const TRACKED = new Set(["brands", "agencies", "pocs", "deals", "concepts", "products", "reels", "leads", "lead_steps", "job_runs", "events", "invoices", "earnings"]);
 
 export class Db {
   constructor(readonly d1: D1Database, readonly actor: Actor = "you") {}

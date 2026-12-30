@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { media, useGet } from "../api";
 import { ByAI, TYPE, Card, ConceptPill, Loading, Page, StagePill, fmtDay, rupees, KIND } from "../ui/ui";
 import type { Concept, DealListItem, Earning } from "../types";
-import { LeadRow, type Lead } from "./Leads";
+import { LastRun, LeadRow, type Lead } from "./Leads";
 
 export const ConceptRow = ({ c, date }: { c: Concept; date?: "post" | "shoot" }) => (
   <Link to={`/content/${c.id}`} className="item">
@@ -31,7 +31,11 @@ export function Today() {
     </div>
     {nothing && <Card><p className="muted">Nothing urgent. Plan something on the <Link to="/calendar">calendar</Link>.</p></Card>}
     {sec("⚠ Past their post date", data.overdue)}
-    {data.reply_first?.length > 0 && <Card title={`📩 Reply first · ${data.reply_first.length}`} right={<Link to="/leads" className="small">All leads →</Link>}><div className="list">{[...data.reply_first].sort((a: Lead, b: Lead) => b.priority - a.priority).slice(0, 10).map((l: Lead) => <LeadRow key={l.id} l={l} />)}</div></Card>}
+    <div className="lastrun"><LastRun r={data.last_run} /></div>
+    {(() => { const ready = new Set((data.ready_to_convert || []).map((l: Lead) => l.id)); data.reply_first = (data.reply_first || []).filter((l: Lead) => !ready.has(l.id)); return null; })()}
+    {data.reply_first?.length > 0 && <Card title={`🔴 Reply needed · ${data.reply_first.length}`} right={<Link to="/leads" className="small">All conversations →</Link>}><div className="list">{[...data.reply_first].sort((a: Lead, b: Lead) => b.priority - a.priority || b.days - a.days).slice(0, 10).map((l: Lead) => <LeadRow key={l.id} l={l} />)}</div></Card>}
+    {data.follow_ups?.length > 0 && <Card title={`🟡 Follow up — no answer for 3+ days · ${data.follow_ups.length}`}><div className="list">{data.follow_ups.slice(0, 10).map((l: Lead) => <LeadRow key={l.id} l={l} />)}</div></Card>}
+    {data.ready_to_convert?.length > 0 && <Card title={`🤝 Agreed in chat — ready to convert · ${data.ready_to_convert.length}`}><div className="list">{data.ready_to_convert.map((l: Lead) => <LeadRow key={l.id} l={l} />)}</div></Card>}
     {data.late_deals.length > 0 && <Card title={`⚠ Deals past their Post by · ${data.late_deals.length}`} tone="warn"><div className="list">{data.late_deals.map((d: DealListItem) => <DealRow key={d.id} d={d} />)}</div></Card>}
     {sec("📤 Waiting for the brand's approval", data.review)}
     {sec("🎥 To shoot (next 7 days)", data.shoot, "shoot")}

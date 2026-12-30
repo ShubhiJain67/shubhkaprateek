@@ -52,7 +52,10 @@ export const views = router()
       late_deals: deals.filter(d => d.stage.late),
       new_deals: deals.filter(d => d.status === "new"),
       waiting_product: deals.filter(d => d.stage.stage === "waiting_product"),
-      reply_first: await readLeads(db, "l.status = 'open'"),   // brands / agencies waiting on a reply, most important first
+      ...(await (async () => { const all = await readLeads(db);   // chats: they wrote last → reply; we wrote 3+ days ago with no answer → follow up
+        return { reply_first: all.filter(l => l.ball === "reply_needed"), follow_ups: all.filter(l => l.ball === "follow_up_due").sort((a, b) => b.days - a.days),
+          ready_to_convert: all.filter(l => l.ready_to_convert) }; })()),
+      last_run: (await db.first<any>("SELECT id, started_at, finished_at, summary, notes FROM job_runs ORDER BY started_at DESC, id DESC LIMIT 1")) ?? null,
       files_to_share: deals.filter(d => d.stage.delivered && !d.handover_via),   // posted, but the brand hasn't got the content files yet
       payments_due: due,
       money: { this_month: money?.received ?? 0, pending: money?.pending ?? 0 },

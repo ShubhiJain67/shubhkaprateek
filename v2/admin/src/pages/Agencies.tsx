@@ -1,8 +1,9 @@
 // Agencies: they bring us brand deals. Each has its people (POCs) and its deals.
 import { useState } from "react";
+import { ChatHistory } from "./Chats";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, fileToData, media, useGet } from "../api";
-import { Act, ByAI, Card, Empty, Ext, History, KV, Loading, Page, clean, fmtDay, rupees, useToast } from "../ui/ui";
+import { Act, ByAI, Card, Empty, Ext, KV, Loading, Page, clean, fmtDay, rupees, useToast } from "../ui/ui";
 import { DealRow } from "./Today";
 import { PocsCard } from "./Pocs";
 import type { Agency, DealListItem, Earning, HistoryLine, Poc } from "../types";
@@ -42,7 +43,7 @@ export function AgencyPage() {
       {v.earnings.length > 0 && <Card title="Money from their deals"><table className="table"><tbody>{v.earnings.map(e => <tr key={e.id}>
         <td><Link to={`/deals/${e.deal_id}`}>{e.brand}</Link> · {e.label || e.source}</td><td><b>{rupees(e.amount)}</b></td>
         <td className="muted small">{e.agency_id ? "paid by agency" : "paid by brand"}</td><td>{e.status === "received" ? `✅ ${fmtDay(e.received_at, true)}` : "⏳ due"}</td></tr>)}</tbody></table></Card>}
-    </div><div className="stack"><History entity={`agency:${a.id}`} lines={v.history} /></div></div>
+    </div><div className="stack"><ChatHistory q={`agency_id=${a.id}`} entity={`agency:${a.id}`} lines={v.history} /></div></div>
   </Page>;
 }
 

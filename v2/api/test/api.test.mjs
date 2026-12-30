@@ -352,3 +352,48 @@ test("guards: delete a brand with deals, a posted concept, a deal's fee", async 
   const fee = ok(await t.api("GET", `/earnings?deal_id=${dealId}`)).find(e => e.source === "fee"); assert.equal((await t.api("DELETE", `/earnings/${fee.id}`)).status, 409);
   assert.equal((await t.api("POST", "/concepts", { title: "" })).status, 422);
 });
+
+test("conversations: steps of intent → reply needed / follow up 3 & 7 days → agreed → Approve makes the deal from what was agreed", async () => {
+  const ago = d => new Date(Date.now() - d * 864e5).toISOString();
+  const base = { thread_key: "17840000000000001", name: "Chai Point", kind: "paid", priority: 4, brand: { name: "Chai Point" } };
+  let r = ok(await t.call("POST", "/api/v1/leads/ingest", { items: [{ ...base, steps: [
+    { at: ago(10), side: "them", intent: "rates_asked", summary: "Asked our rates for 1 reel + 2 stories, January launch", deliverables: [{ kind: "reel", qty: 1 }, { kind: "story", qty: 2 }] },
+  ] }] }, { "X-Actor": "job" })).results[0];
+  assert.equal(r.steps_added, 1); assert.equal(r.ball, "reply_needed"); assert.equal(r.needs_approval, true);
+  // we answered 4 days ago → follow-up due (1st reminder)
+  r = ok(await t.call("POST", "/api/v1/leads/ingest", { items: [{ ...base, steps: [
+    { at: ago(10), side: "them", intent: "rates_asked", summary: "Asked our rates (re-read)" },   // older than the last step → ignored
+    { at: ago(4), side: "us", intent: "rates_sent", summary: "Sent rates: ₹15,000 for the reel, stories free", fee: 15000 } ] }] }, { "X-Actor": "job" })).results[0];
+  assert.equal(r.steps_added, 1, "re-reading the chat makes no duplicates");
+  let l = ok(await t.api("GET", `/leads?ball=follow_up_due`)).find(x => x.id === r.lead_id); assert.ok(l, "follow-up due after 3 days"); assert.equal(l.reminder, 1); assert.equal(l.facts.fee, 15000);
+  let today = ok(await t.api("GET", "/views/today")); assert.ok(today.follow_ups.some(x => x.id === r.lead_id));
+  // an unread reply seen only in the preview, then the full read replaces it (hidden, not deleted)
+  ok(await t.call("POST", "/api/v1/leads/ingest", { items: [{ ...base, preview_only: true, steps: [{ at: ago(1), side: "them", intent: "other", summary: "Preview: “Can you do 10k?”" }] }] }, { "X-Actor": "job" }));
+  l = ok(await t.api("GET", "/leads")).find(x => x.id === r.lead_id); assert.equal(l.ball, "reply_needed"); assert.equal(l.last_step.preview, true);
+  ok(await t.call("POST", "/api/v1/leads/ingest", { items: [{ ...base, steps: [
+    { at: ago(1), side: "them", intent: "counter", summary: "Countered ₹10,000 + they send the product", fee: 10000, product: true },
+    { at: ago(0.5), side: "us", intent: "agreed", summary: "Agreed ₹10,000 + product, post by 15 Jan", fee: 10000, deadline: "2027-01-15", product: true } ] }] }, { "X-Actor": "job" }));
+  const all = ok(await t.api("GET", `/leads/${r.lead_id}/steps?all=1`)); assert.equal(all.filter(s => s.hidden).length, 1, "the preview step is kept, hidden");
+  l = ok(await t.api("GET", "/leads")).find(x => x.id === r.lead_id);
+  assert.equal(l.ball, "waiting"); assert.equal(l.ready_to_convert, true); assert.deepEqual([l.facts.fee, l.facts.deadline, l.facts.product], [10000, "2027-01-15", true]);
+  today = ok(await t.api("GET", "/views/today")); assert.ok(today.ready_to_convert.some(x => x.id === r.lead_id));
+  // Approve → the deal carries the agreed fee, deliverables, post-by and product; the chat shows on the deal
+  const ap = ok(await t.api("POST", `/leads/${r.lead_id}/approve`)); assert.ok(ap.made.deal);
+  const deal = ok(await t.api("GET", `/deals/${ap.made.deal}`)); assert.equal(deal.fee, 10000); assert.equal(deal.post_by, "2027-01-15"); assert.equal(deal.needs_product, 1);
+  assert.equal(ok(await t.api("GET", `/leads/steps?deal_id=${ap.made.deal}`)).length, 4);
+  l = ok(await t.api("GET", "/leads")).find(x => x.id === r.lead_id); assert.equal(l.stage, "converted");
+  // 8 days of silence after our follow-up on a brand-new lead → 2nd reminder
+  const q = ok(await t.call("POST", "/api/v1/leads/ingest", { items: [{ thread_key: "17840000000000002", name: "Quiet Co", kind: "barter", steps: [
+    { at: ago(12), side: "them", intent: "enquiry", summary: "Barter collab?" }, { at: ago(8), side: "us", intent: "rates_sent", summary: "Sent media kit" }] }] }, { "X-Actor": "job" })).results[0];
+  l = ok(await t.api("GET", "/leads")).find(x => x.id === q.lead_id); assert.equal(l.ball, "follow_up_due"); assert.equal(l.reminder, 2);
+  ok(await t.api("POST", `/leads/${q.lead_id}/outcome`, { outcome: "declined", note: "Not our niche" }));
+  l = ok(await t.api("GET", "/leads")).find(x => x.id === q.lead_id); assert.equal(l.ball, "none"); assert.equal(l.stage, "declined");
+  // a WhatsApp conversation added by hand, with a backdated note
+  const w = ok(await t.api("POST", "/leads", { name: "Sugar Cosmetics (WhatsApp)", channel: "whatsapp", kind: "paid", first: { at: ago(2), side: "them", intent: "brief", summary: "Shared a brief on WhatsApp" } }), 201);
+  assert.equal(w.ball, "reply_needed"); assert.equal(w.platform, "whatsapp");
+  ok(await t.api("POST", `/leads/${w.id}/steps`, { steps: [{ at: ago(3), side: "note", intent: "other", summary: "Call with their PR team", channel: "call" }] }));
+  // the job logs its run
+  ok(await t.call("POST", "/api/v1/job-runs", { started_at: ago(0.01), finished_at: new Date().toISOString(), summary: "2 updates · 1 new lead", details: [{ lead_id: r.lead_id, name: "Chai Point", action: "update", steps: ["They countered ₹10k"] }] }, { "X-Actor": "job" }), 201);
+  today = ok(await t.api("GET", "/views/today")); assert.equal(today.last_run.summary, "2 updates · 1 new lead");
+  assert.equal(ok(await t.api("GET", "/job-runs"))[0].details[0].name, "Chai Point");
+});
