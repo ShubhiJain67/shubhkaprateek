@@ -35,7 +35,7 @@
       "note": "men and women"
     },
     {
-      "value": "",
+      "value": "19+",
       "label": "Brands collaborated with",
       "note": ""
     },
@@ -547,7 +547,7 @@
     },
     {
       "name": "Odd Giraffe",
-      "link": null,
+      "link": "https://www.instagram.com/odd.giraffe/",
       "logo": null
     },
     {
@@ -569,7 +569,7 @@
     },
     {
       "name": "Memorra",
-      "link": null,
+      "link": "https://www.instagram.com/memorra.co/",
       "logo": null
     }
   ],
