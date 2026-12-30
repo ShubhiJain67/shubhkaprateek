@@ -31,6 +31,7 @@ export async function ensure(env, h) {
     db.prepare("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT)"),
     db.prepare("CREATE TABLE IF NOT EXISTS images (key TEXT PRIMARY KEY, type TEXT, data TEXT, created TEXT)"),
   ]);
+  try { if (!(((await db.prepare("PRAGMA table_info(categories)").all()).results) || []).some(c => c.name === "cover")) await db.prepare("ALTER TABLE categories ADD COLUMN cover TEXT").run(); } catch {}   // a category's own cover photo (homepage tiles)
   try { const cols = (((await db.prepare("PRAGMA table_info(brands)").all()).results) || []).map(c => c.name);
     if (!cols.includes("ads")) await db.prepare("ALTER TABLE brands ADD COLUMN ads TEXT").run();     // link to their Meta Ad Library
     if (!cols.includes("page")) await db.prepare("ALTER TABLE brands ADD COLUMN page TEXT").run();   // their page — where the tracked link sends people
@@ -226,6 +227,7 @@ export async function readCategories(env) {
     const c = { id: r.id, name: r.name };
     if (r.emoji) c.emoji = r.emoji;
     if (r.theme) c.theme = true;
+    if (r.cover) c.cover = r.cover;
     const kw = J(r.keywords, []); if (kw.length) c.keywords = kw;
     const sub = rows.filter(s => s.parent === r.id).map(s => ({ id: s.id, name: s.name, keywords: J(s.keywords, []) }));
     if (sub.length) c.sub = sub; else c.keywords = kw;
@@ -236,7 +238,7 @@ export async function readCategories(env) {
 export async function writeCategories(env, tree, { quiet } = {}) {
   const db = env.STATS, st = [db.prepare("DELETE FROM categories")]; let pos = 0;
   for (const c of tree) {
-    st.push(db.prepare("INSERT INTO categories (id, parent, pos, name, emoji, theme, keywords) VALUES (?, NULL, ?, ?, ?, ?, ?)").bind(c.id, pos++, c.name, c.emoji || "", c.theme ? 1 : 0, JSON.stringify(c.keywords || [])));
+    st.push(db.prepare("INSERT INTO categories (id, parent, pos, name, emoji, theme, keywords, cover) VALUES (?, NULL, ?, ?, ?, ?, ?, ?)").bind(c.id, pos++, c.name, c.emoji || "", c.theme ? 1 : 0, JSON.stringify(c.keywords || []), c.cover || null));
     for (const s of c.sub || []) st.push(db.prepare("INSERT INTO categories (id, parent, pos, name, emoji, theme, keywords) VALUES (?, ?, ?, ?, '', 0, ?)").bind(s.id, c.id, pos++, s.name, JSON.stringify(s.keywords || [])));
   }
   await db.batch(st);

@@ -242,6 +242,9 @@ async function syncKit(env, h, reels, enquiries) {
     const e = shown.find(x => String(x.brand || "").trim().toLowerCase() === c.brand.toLowerCase() && x.instagram);
     brandsSeen.set(c.brand.toLowerCase(), { name: c.brand, link: e ? ig(e.instagram) : "", logo: logoOf(c.brand) });
   }
+  // collabs done as stories / posts (no reel on the website) still count as brands we've worked with
+  for (const e of shown) { const name = String(e.brand || "").trim(); let cl = []; try { cl = JSON.parse(e.content_links || "[]"); } catch {}
+    if (name && Array.isArray(cl) && cl.length && !brandsSeen.has(name.toLowerCase())) brandsSeen.set(name.toLowerCase(), { name, link: e.instagram ? ig(e.instagram) : "", logo: logoOf(name) }); }
   const brandsList = [...brandsSeen.values()];
   // "Brands we're currently working with": open deals (confirmed / ongoing) whose reel isn't out yet — untick "Show on media kit" to hide one
   const current = new Map();
@@ -547,6 +550,16 @@ async function run(a, env, h) {
     return load(env, h);
   }
   // ---- categories: add / rename / change keywords / delete (a deleted one is also taken off its products)
+  // ---- a category's cover photo (the homepage tile): data = the picture, remove = take it off
+  if (op === "category.cover") {
+    const tree = await store.readCategories(env), c = tree.find(x => x.id === a.id); if (!c) throw new Error("That category is gone");
+    if (c.cover) try { await store.deleteImageUrls(env, [c.cover]); } catch {}
+    if (a.remove) delete c.cover;
+    else { if (!/^data:image\//.test(String(a.data || ""))) throw new Error("Pick a photo"); if (a.data.length > 1.9e6) throw new Error("That photo is too big");
+      c.cover = await store.putImage(env, `cat-${c.id}-${Date.now().toString(36)}.jpg`, a.data, "image/jpeg"); }
+    await store.writeCategories(env, tree);
+    return load(env, h);
+  }
   if (op === "categories.save") {
     const clean = (c, top) => {
       const name = clip(c.name, 60).trim(); if (!name) throw new Error("Every category needs a name");
@@ -555,6 +568,7 @@ async function run(a, env, h) {
       const out = { id, name };
       if (top && c.emoji) out.emoji = clip(c.emoji, 8).trim();
       if (top && c.theme) out.theme = true;
+      if (top && /^https:\/\//.test(c.cover || "")) out.cover = clip(c.cover, 500);   // its own cover photo (set with category.cover)
       out.keywords = keywords;
       if (top && Array.isArray(c.sub) && c.sub.length) out.sub = c.sub.map(x => clean(x, false));
       return out;

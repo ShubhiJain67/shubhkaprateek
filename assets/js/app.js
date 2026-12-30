@@ -329,10 +329,11 @@
     // up to 5 themes (in your Categories order — move one up there to give it a tile), then the biggest product types
     const list = [...withN.filter(x => x.c.theme).slice(0, 5), ...withN.filter(x => !x.c.theme).sort((a, b) => b.ps.length - a.ps.length)].slice(0, CAT_TILES);
     if (!list.length) return;
-    const photo = ps => { const p = [...ps].filter(p => variantOf(p, 0).image).sort((a, b) => (+b.id || 0) - (+a.id || 0))[0]; return p ? sized(variantOf(p, 0).image, 300) : ""; };
+    // each category's own cover photo (Dashboard → Categories → Add cover); without one, a coloured tile with its emoji
+    const TINTS = ["#fde2e4", "#e2ecfd", "#fff1c9", "#e3f4ea", "#efe4fb", "#ffe6d5", "#dff4f5", "#f6e1ee"];
     box.innerHTML = `<div class="nf-head"><span class="feat-label">🛍️ Shop by category</span></div>
-      <div class="cg-grid">${list.map(({ c, ps }) => { const src = photo(ps);
-        return `<button class="cg-tile" type="button" data-cg="${esc(c.id)}"><span class="cg-img">${src ? `<img loading="lazy" src="${esc(src)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}<span class="cg-emoji">${esc(c.emoji || "")}</span></span><b>${esc(c.name)}</b><small>${ps.length}</small></button>`; }).join("")}</div>`;
+      <div class="cg-grid">${list.map(({ c, ps }, i) => { const src = c.cover || "";
+        return `<button class="cg-tile" type="button" data-cg="${esc(c.id)}"><span class="cg-img" style="background:${TINTS[i % TINTS.length]}">${src ? `<img loading="lazy" src="${esc(src)}" alt="" onerror="this.remove()">` : ""}<span class="cg-emoji">${esc(c.emoji || "")}</span></span><b>${esc(c.name)}</b><small>${ps.length}</small></button>`; }).join("")}</div>`;
     box.dataset.ready = "1";
   }
 
