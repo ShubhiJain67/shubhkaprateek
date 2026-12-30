@@ -30,8 +30,8 @@ function Login({ onIn }: { onIn: () => void }) {
   </form>;
 }
 
-const NAV: [string, string, string][] = [["", "🏠 Today", ""], ["calendar", "📅 Calendar", ""], ["leads", "💬 Chats", "Work"], ["deals", "🤝 Deals", ""], ["content", "🎬 Content", ""], ["earnings", "💰 Earnings", ""], ["invoices", "🧾 Invoices", ""], ["me", "👤 My details", ""],
-  ["agencies", "🏢 Agencies", ""], ["brands", "🏷️ Brands", "Catalogue"], ["products", "🛍 Products", ""], ["categories", "🗂 Categories", ""], ["reels", "🎞 Reels", ""], ["mediakit", "📄 Media kit", "Pages"], ["activity", "🧾 Who added what", ""], ["settings", "⚙️ Settings", ""]];
+const NAV: [string, string, string][] = [["", "🏠 Today", ""], ["calendar", "📅 Calendar", ""], ["leads", "💬 Chats", "Work"], ["deals", "🤝 Deals", ""], ["content", "🎬 Content", ""], ["earnings", "💰 Earnings", ""], ["invoices", "🧾 Invoices", ""],
+  ["agencies", "🏢 Agencies", ""], ["brands", "🏷️ Brands", "Catalogue"], ["products", "🛍 Products", ""], ["categories", "🗂 Categories", ""], ["reels", "🎞 Reels", ""], ["mediakit", "📄 Media kit", "Pages"], ["activity", "🧾 Who added what", ""], ["me", "👤 My details", ""], ["settings", "⚙️ Settings", ""]];
 
 function Shell() {
   const [open, setOpen] = useState(false), loc = useLocation();
