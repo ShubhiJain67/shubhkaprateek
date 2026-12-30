@@ -17,7 +17,7 @@ export interface DealRow {
   product_dispatched_at: string | null; product_received_at: string | null; return_product: number; returned_at: string | null; collab_added_at: string | null;
   shoot_by: string | null; post_by: string | null; payment_due: string | null; brief_script: string | null; brief_rules: string | null;
   email: string | null; instagram: string | null; message: string | null; notes: string | null; show_in_kit: number; kit_views: string | null;
-  pitched_reel_id: number | null; pitch_stats: string | null; created_at: string; updated_at: string;
+  pitched_reel_id: number | null; pitch_stats: string | null; agency_id: number | null; paid_by: "brand" | "agency"; agency_cut: number | null; created_at: string; updated_at: string;
 }
 
 /** everything needed to work out a deal's stage, for one deal or many (one query each) */
@@ -63,30 +63,46 @@ async function syncFee(db: Db, d: DealRow) {
   const want = (d.status === "confirmed" || d.status === "closed" || (d.status === "hold" && d.hold_from === "confirmed")) && (d.fee ?? 0) > 0;
   const received = rows.filter(r => r.status === "received").reduce((t, r) => t + r.amount, 0);
   const due = want ? (d.fee ?? 0) - received : 0, pend = rows.find(r => r.status === "pending");
+  const payer = d.paid_by === "agency" ? d.agency_id : null;   // who the money comes from
+  await db.run("UPDATE earnings SET agency_id = ? WHERE source = 'fee' AND deal_id = ? AND agency_id IS NOT ?", payer, d.id, payer);
   if (due > 0) {
     if (pend) await db.run("UPDATE earnings SET amount = ?, due_on = ?, brand_id = ?, updated_at = ? WHERE id = ?", due, d.payment_due, d.brand_id, now(), pend.id);
-    else await db.insert("earnings", { source: "fee", deal_id: d.id, brand_id: d.brand_id, amount: due, label: received ? "Fee · balance" : "Fee", earned_on: today(), due_on: d.payment_due, status: "pending", created_at: now(), updated_at: now() });
+    else await db.insert("earnings", { source: "fee", deal_id: d.id, brand_id: d.brand_id, agency_id: payer, amount: due, label: received ? "Fee · balance" : "Fee", earned_on: today(), due_on: d.payment_due, status: "pending", created_at: now(), updated_at: now() });
   } else if (pend) await db.run("UPDATE earnings SET status = 'cancelled', updated_at = ? WHERE id = ?", now(), pend.id);
 }
 
 const Deliverable = z.object({ kind: z.enum(["reel", "post", "story", "other"]), qty: z.number().int().min(1).max(30).default(1), label: opt(zText(120)), done: z.boolean().optional() });
 const Item = z.object({ product_id: opt(z.number().int()), name: opt(zText(200)), url: opt(zText(1000)), worth: opt(zMoney), affiliate_url: opt(zText(1000)) });
-const Contact = z.object({ name: opt(zText(80)), role: opt(zText(80)), phone: opt(zText(40)), email: opt(zText(120)) });
+const Contact = z.object({ name: opt(zText(80)), role: opt(zText(80)), phone: opt(zText(40)), email: opt(zText(120)) });   // a new brand POC (media kit form)
 const DealFields = z.object({
   brand: zText(80).min(1), type: z.enum(DEAL_TYPES).optional(), source: opt(zText(40)), package: opt(zText(120)), fee: opt(zMoney), affiliate_pct: opt(z.number().min(0).max(100)),
   requires_approval: z.boolean().optional(), needs_product: z.boolean().optional(), return_product: z.boolean().optional(),
   product_dispatched_at: opt(zMoment), product_received_at: opt(zMoment), returned_at: opt(zMoment), collab_added_at: opt(zMoment),
   shoot_by: opt(zDay), post_by: opt(zDay), payment_due: opt(zDay), brief_script: opt(zText(20000)), brief_rules: opt(zText(5000)),
   email: opt(zText(120)), instagram: opt(zText(200)), message: opt(zText(4000)), notes: opt(zText(4000)), show_in_kit: z.boolean().optional(), kit_views: opt(zText(20)),
-  deliverables: z.array(Deliverable).max(30).optional(), items: z.array(Item).max(30).optional(), contacts: z.array(Contact).max(10).optional(),
+  agency_id: opt(z.number().int()), paid_by: z.enum(["brand", "agency"]).optional(), agency_cut: opt(zMoney),
+  deliverables: z.array(Deliverable).max(30).optional(), items: z.array(Item).max(30).optional(),
+  poc_ids: z.array(z.number().int()).max(20).optional(),   // the people on this deal: its brand's POCs and its agency's
+  contacts: z.array(Contact).max(10).optional(),            // new people → added as the brand's POCs and put on the deal
 });
-const LISTS = ["deliverables", "items", "contacts"] as const;
+const LISTS = ["deliverables", "items", "contacts", "poc_ids"] as const;
 
 async function saveLists(db: Db, id: number, v: Partial<z.infer<typeof DealFields>>) {
   const st = [];
   if (v.deliverables) st.push(db.stmt("DELETE FROM deal_deliverables WHERE deal_id = ?", id), ...v.deliverables.map(x => db.stmt("INSERT INTO deal_deliverables (deal_id, kind, qty, label, done) VALUES (?, ?, ?, ?, ?)", id, x.kind, x.qty, x.label ?? null, x.done ? 1 : 0)));
-  if (v.contacts) st.push(db.stmt("DELETE FROM deal_contacts WHERE deal_id = ?", id), ...v.contacts.map(x => db.stmt("INSERT INTO deal_contacts (deal_id, name, role, phone, email) VALUES (?, ?, ?, ?, ?)", id, x.name ?? null, x.role ?? null, x.phone ?? null, x.email ?? null)));
   await db.batch(st);
+  const d = await getDeal(db, id);
+  if (v.poc_ids) {   // only people from this deal's brand or agency
+    const ok = v.poc_ids.length ? await db.all<{ id: number }>(`SELECT id FROM pocs WHERE id IN (${v.poc_ids.map(() => "?").join(",")}) AND (brand_id = ? OR agency_id = ?)`, ...v.poc_ids, d.brand_id, d.agency_id) : [];
+    if (ok.length !== new Set(v.poc_ids).size) throw new AppError("A POC on this deal must be from its brand or its agency");
+    await db.batch([db.stmt("DELETE FROM deal_pocs WHERE deal_id = ?", id), ...ok.map(p => db.stmt("INSERT INTO deal_pocs (deal_id, poc_id) VALUES (?, ?)", id, p.id))]);
+  }
+  for (const x of v.contacts ?? []) {
+    const name = x.name || x.phone || x.email; if (!name) continue;
+    const pid = (await db.first<{ id: number }>("SELECT id FROM pocs WHERE brand_id = ? AND lower(name) = lower(?) AND COALESCE(phone, '') = COALESCE(?, '')", d.brand_id, name, x.phone ?? null))?.id
+      ?? await db.insert("pocs", { brand_id: d.brand_id, name, role: x.role ?? null, phone: x.phone ?? null, email: x.email ?? null, created_at: now(), updated_at: now() });
+    await db.run("INSERT OR IGNORE INTO deal_pocs (deal_id, poc_id) VALUES (?, ?)", id, pid);
+  }
   if (v.items) {   // items keep their ids where possible (their product-worth earnings point at them)
     const old = await db.all<{ id: number }>("SELECT id FROM deal_items WHERE deal_id = ? ORDER BY id", id);
     for (let i = 0; i < v.items.length; i++) { const x = v.items[i], row = { product_id: x.product_id ?? null, name: x.name ?? null, url: x.url ?? null, worth: x.worth ?? null, affiliate_url: x.affiliate_url ?? null };
@@ -103,9 +119,20 @@ async function packageDeliverables(db: Db, name?: string | null) {
   const d = json<z.infer<typeof Deliverable>[]>(p?.deliverables, []); return d.length ? d : null;
 }
 
+async function checkAgency(db: Db, v: { agency_id?: number | null; paid_by?: string }) {
+  if (v.agency_id && !(await db.first("SELECT 1 FROM agencies WHERE id = ?", v.agency_id))) throw notFound("Agency");
+}
+/** after a brand / agency change: a deal pays from the agency only if it has one, and keeps only people who still fit */
+async function tidyAgency(db: Db, id: number) {
+  await db.run("UPDATE deals SET paid_by = 'brand' WHERE id = ? AND agency_id IS NULL AND paid_by = 'agency'", id);
+  await db.run(`DELETE FROM deal_pocs WHERE deal_id = ? AND poc_id NOT IN (SELECT p.id FROM pocs p, deals d WHERE d.id = ? AND (p.brand_id = d.brand_id OR p.agency_id = d.agency_id))`, id, id);
+}
+
 export async function createDeal(db: Db, v: z.infer<typeof DealFields>, via = "Added") {
+  await checkAgency(db, v);
   const brand_id = await brandIdFor(db, v.brand);
   const id = await db.insert("deals", { ...scalarCols(v), brand_id, status: "new", created_at: now(), updated_at: now() });
+  await tidyAgency(db, id);
   await saveLists(db, id, { ...v, deliverables: v.deliverables ?? (await packageDeliverables(db, v.package)) ?? [{ kind: "reel", qty: 1 }] });
   await logEvent(db, { on: { type: "deal", id }, text: `➕ ${via}` });
   return id;
@@ -122,8 +149,9 @@ export const deals = router()
   })
   .patch("/:id", async c => {
     const id = idParam(c), v = await body(c, DealFields.partial()), db = c.var.db; await getDeal(db, id);
+    await checkAgency(db, v);
     const cols = scalarCols(v); if (v.brand) cols.brand_id = await brandIdFor(db, v.brand);
-    await db.update("deals", id, { ...cols, updated_at: now() }); await saveLists(db, id, v);
+    await db.update("deals", id, { ...cols, updated_at: now() }); await tidyAgency(db, id); await saveLists(db, id, v);
     const d = await getDeal(db, id); await syncFee(db, d);
     if (v.deliverables) await syncOwedConcepts(db, id);
     if ("product_received_at" in v || "return_product" in v || v.items) await productWorth(db, d);

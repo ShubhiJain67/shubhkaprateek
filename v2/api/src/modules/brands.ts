@@ -69,12 +69,13 @@ export const brands = router()
     await db.update("brands", id, { logo_key: key, updated_at: now() }); await dropMedia(db, b.logo_key);
     await bustPublic(c.env); return c.json({ logo: mediaUrl(key) });
   })
-  .post("/:id/merge", async c => {   // {into: id} — moves its deals + products, then deletes it
+  .post("/:id/merge", async c => {   // {into: id} — moves its deals, products + POCs, then deletes it
     const from = idParam(c), { into } = await body(c, z.object({ into: z.number().int() })), db = c.var.db;
     if (from === into) throw new AppError("Pick a different brand");
     const a = await db.first<BrandRow>("SELECT * FROM brands WHERE id = ?", from), b = await db.first<BrandRow>("SELECT * FROM brands WHERE id = ?", into);
     if (!a || !b) throw notFound("Brand");
     await db.batch([db.stmt("UPDATE deals SET brand_id = ? WHERE brand_id = ?", into, from), db.stmt("UPDATE products SET brand_id = ? WHERE brand_id = ?", into, from),
+      db.stmt("UPDATE pocs SET brand_id = ? WHERE brand_id = ?", into, from),
       db.stmt("UPDATE earnings SET brand_id = ? WHERE brand_id = ?", into, from), db.stmt("UPDATE events SET entity_id = ? WHERE entity_type = 'brand' AND entity_id = ?", into, from),
       db.stmt("DELETE FROM brands WHERE id = ?", from)]);
     await logEvent(db, { on: { type: "brand", id: into }, text: `Merged “${a.name}” into this brand` });

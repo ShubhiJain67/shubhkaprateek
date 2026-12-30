@@ -8,16 +8,18 @@ import { stagesFor, getDeal, type DealRow } from "../modules/deals.ts";
 import { conceptFull, getConcept, type ConceptRow } from "../modules/concepts.ts";
 import { readProducts, visibleProductIds } from "../modules/products.ts";
 import { readReels } from "../modules/reels.ts";
+import { getAgency, pocsOf } from "../modules/agencies.ts";
 import { CONCEPT_LABEL, isOpen } from "../domain/concept-flow.ts";
 
 const addDays = (d: string, n: number) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
 const monthStart = (d: string) => d.slice(0, 8) + "01";
 
 async function dealList(db: Db, where = "1 = 1", ...args: unknown[]) {
-  const rows = await db.all<DealRow & { brand: string; logo_key: string | null }>(`SELECT d.*, b.name AS brand, b.logo_key FROM deals d JOIN brands b ON b.id = d.brand_id WHERE ${where} ORDER BY d.updated_at DESC`, ...args);
+  const rows = await db.all<DealRow & { brand: string; logo_key: string | null; agency: string | null }>(`SELECT d.*, b.name AS brand, b.logo_key, a.name AS agency
+    FROM deals d JOIN brands b ON b.id = d.brand_id LEFT JOIN agencies a ON a.id = d.agency_id WHERE ${where} ORDER BY d.updated_at DESC`, ...args);
   const stages = await stagesFor(db, rows);
   const next = await db.all<{ deal_id: number; d: string }>(`SELECT deal_id, MIN(COALESCE(post_on, shoot_on)) AS d FROM concepts WHERE deal_id IS NOT NULL AND status NOT IN ('posted','dropped') GROUP BY deal_id`);
-  return rows.map(d => ({ id: d.id, brand_id: d.brand_id, brand: d.brand, logo: d.logo_key ? `/media/${d.logo_key}` : null, type: d.type, package: d.package, fee: d.fee, status: d.status,
+  return rows.map(d => ({ id: d.id, brand_id: d.brand_id, brand: d.brand, logo: d.logo_key ? `/media/${d.logo_key}` : null, type: d.type, package: d.package, fee: d.fee, status: d.status, agency_id: d.agency_id, agency: d.agency, paid_by: d.paid_by,
     stage: stages.get(d.id)!, post_by: d.post_by, payment_due: d.payment_due, next_date: next.find(n => n.deal_id === d.id)?.d ?? d.post_by, updated_at: d.updated_at, created_at: d.created_at }));
 }
 
@@ -71,14 +73,17 @@ export const views = router()
   })
   .get("/deals/:id", async c => {
     const db = c.var.db, id = idParam(c), d = await getDeal(db, id);
-    const [brand, stage, deliverables, items, contacts, concepts, earnings, history, agreements] = await Promise.all([
+    const [brand, stage, deliverables, items, pocs, concepts, earnings, history, agreements] = await Promise.all([
       db.first<BrandRow>("SELECT * FROM brands WHERE id = ?", d.brand_id), stagesFor(db, [d]).then(m => m.get(id)!),
       db.all("SELECT * FROM deal_deliverables WHERE deal_id = ? ORDER BY id", id), db.all("SELECT * FROM deal_items WHERE deal_id = ? ORDER BY id", id),
-      db.all("SELECT * FROM deal_contacts WHERE deal_id = ? ORDER BY id", id), conceptList(db, "c.deal_id = ?", id),
+      pocsOf(db, "id IN (SELECT poc_id FROM deal_pocs WHERE deal_id = ?)", id), conceptList(db, "c.deal_id = ?", id),
       db.all("SELECT * FROM earnings WHERE deal_id = ? ORDER BY earned_on", id), historyOf(db, { type: "deal", id }),
       db.all("SELECT id, token, active, signed_name, signed_at, created_at FROM agreements WHERE deal_id = ? ORDER BY id DESC", id),
     ]);
-    return c.json({ deal: { ...d, pitch_stats: json(d.pitch_stats, null) }, brand: brand && shapeBrand(brand), stage, deliverables, items, contacts,
+    const agency = d.agency_id ? await getAgency(db, d.agency_id) : null;
+    // people who can be put on this deal: the brand's POCs, then the agency's
+    const can = await pocsOf(db, "brand_id = ? OR agency_id = ?", d.brand_id, d.agency_id ?? -1);
+    return c.json({ deal: { ...d, pitch_stats: json(d.pitch_stats, null) }, brand: brand && shapeBrand(brand), agency, stage, deliverables, items, pocs, poc_options: can,
       concepts: concepts.sort((a, b) => a.position - b.position), earnings, history, agreements });
   })
   // ── Content
@@ -105,14 +110,24 @@ export const views = router()
     const reels = pids.length ? await readReels(db, `r.id IN (SELECT reel_id FROM reel_products WHERE product_id IN (${pids.map(() => "?").join(",")}))`, ...pids) : [];
     const items = [...pids.map(p => "p:" + p), ...(b.id ? ["b:" + b.id] : [])];
     const hits = items.length ? await db.all<{ kind: string; n: number }>(`SELECT kind, SUM(n) AS n FROM hits WHERE item IN (${items.map(() => "?").join(",")}) GROUP BY kind`, ...items) : [];
-    return c.json({ brand: shapeBrand(b), deals: await dealList(db, "d.brand_id = ?", id), products: prods.map(p => ({ ...p, visible: vis.has(p.id) })), reels,
+    return c.json({ brand: shapeBrand(b), pocs: await pocsOf(db, "brand_id = ?", id), deals: await dealList(db, "d.brand_id = ?", id), products: prods.map(p => ({ ...p, visible: vis.has(p.id) })), reels,
       earnings: await db.all("SELECT * FROM earnings WHERE brand_id = ? AND status <> 'cancelled' ORDER BY earned_on DESC", id),
       clicks: Object.fromEntries(hits.map(h => [h.kind, h.n])), history: await historyOf(db, { type: "brand", id }) });
+  })
+  // ── Agency: its people, its deals, the money from those deals
+  .get("/agencies/:id", async c => {
+    const db = c.var.db, id = idParam(c), a = await getAgency(db, id);
+    const deals = await dealList(db, "d.agency_id = ?", id);
+    const earnings = await db.all(`SELECT e.*, b.name AS brand FROM earnings e LEFT JOIN brands b ON b.id = e.brand_id
+      WHERE e.status <> 'cancelled' AND e.deal_id IN (SELECT id FROM deals WHERE agency_id = ?) ORDER BY e.earned_on DESC`, id);
+    const cuts = await db.first<{ known: number; total: number }>("SELECT COUNT(agency_cut) AS known, COALESCE(SUM(agency_cut), 0) AS total FROM deals WHERE agency_id = ?", id);
+    return c.json({ agency: a, pocs: await pocsOf(db, "agency_id = ?", id), deals, earnings, cuts, history: await historyOf(db, { type: "agency", id }) });
   })
   // ── Earnings summary
   .get("/earnings", async c => {
     const db = c.var.db, from = c.req.query("from") || "2000-01-01", to = c.req.query("to") || "9999-12-31";
-    const lines = await db.all<any>(`SELECT e.*, b.name AS brand, d.type AS deal_type FROM earnings e LEFT JOIN brands b ON b.id = e.brand_id LEFT JOIN deals d ON d.id = e.deal_id
+    const lines = await db.all<any>(`SELECT e.*, b.name AS brand, d.type AS deal_type, ag.name AS agency FROM earnings e LEFT JOIN brands b ON b.id = e.brand_id LEFT JOIN deals d ON d.id = e.deal_id
+      LEFT JOIN agencies ag ON ag.id = e.agency_id
       WHERE e.status <> 'cancelled' AND e.earned_on BETWEEN ? AND ? ORDER BY e.earned_on DESC, e.id DESC`, from, to);
     const sum = (f: (l: any) => boolean) => lines.filter(f).reduce((t, l) => t + l.amount, 0);
     const by = (k: (l: any) => string) => Object.entries(lines.reduce((m: Record<string, { received: number; pending: number }>, l) => {

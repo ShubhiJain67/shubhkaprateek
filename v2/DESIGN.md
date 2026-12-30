@@ -19,10 +19,12 @@ The current system grew card by card. State lives in several places at once (a d
 
 | Entity | Is | Owns / links |
 |---|---|---|
-| **Brand** | A company we work with or feature | many Deals, many Products |
+| **Brand** | A company we work with or feature | many Deals, many Products, many POCs |
+| **Agency** | Brings us brand deals | many POCs, many Deals |
+| **POC** | One person at a brand or at an agency (name, role, phone, email) | Brand **or** Agency |
 | **Category** | One node of the website's category tree (themes too) | parent Category |
 | **Product** | Something we link to and sell | Brand, Categories, Links (variants) |
-| **Deal** | One agreement with a brand: paid / barter / UGC / PR | Brand, Deliverables, Items, Contacts, Concepts, Earnings, Agreement |
+| **Deal** | One agreement with a brand: paid / barter / UGC / PR | Brand, ≤1 Agency, POCs (its brand's or agency's), Deliverables, Items, Concepts, Earnings, Agreement |
 | **Concept** | One piece of content from idea to posted: reel, post or story | Deal (optional), Products, Trial reels |
 | **Reel** | Something live on Instagram (kind: reel / post / story) | Concept, Products |
 | **Earning** | One line of money: fee, product worth, affiliate, Amazon | Deal / Brand (optional) |
@@ -76,6 +78,12 @@ A product is visible on the website when:
 - it isn't hidden by hand, **and**
 - it isn't waiting on content. "Waiting" means it's attached to a concept that isn't posted, and no posted Reel links it yet.
 
+## Agencies
+
+A deal can come through one agency. Per deal: `paid_by` (brand / agency) says who pays us — when the agency pays, the fee's earnings lines carry `agency_id`.
+`agency_cut` is the ₹ the agency keeps, stored only when they tell us (empty = not told); the fee stays what we get. Taking the agency off a deal sets it back to paid by brand
+and removes the agency's people from it. A deal's POCs must belong to its brand or its agency. (The old per-deal contacts became brand POCs in migration 0003.)
+
 ## Earnings
 
 - **Deal fee**: created when a deal is confirmed (pending, due on `payment_due`). Received = date + transaction ref. This replaces `paid_on` / `txn_id`.
@@ -88,7 +96,7 @@ A product is visible on the website when:
 **Basic read and write** for each entity: `GET /x` (filters), `GET /x/:id`, `POST /x`, `PATCH /x/:id`, `DELETE /x/:id`.
 
 ```
-brands  categories (PUT /categories = save the whole tree, POST /categories/:id/cover)  products  deals  concepts
+brands  agencies  pocs (?brand_id= | ?agency_id=)  categories (PUT /categories = save the whole tree, POST /categories/:id/cover)  products  deals  concepts
 reels  earnings  packages  events (GET ?entity=deal:12)  media (POST upload)
 ```
 

@@ -3,7 +3,8 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { api, useGet } from "../api";
 import { Act, Card, ConceptPill, Empty, Ext, History, KV, Loading, MOVE_BTN, Owed, Page, StagePill, TYPE, KIND, clean, fmtDay, rupees, useDraft, useToast } from "../ui/ui";
 import { DealRow } from "./Today";
-import type { Concept, Contact, DealItem, DealListItem, DealView, Deliverable, Kind, Package } from "../types";
+import type { Agency, Concept, Contact, DealItem, DealListItem, DealView, Deliverable, Kind, Package, Poc } from "../types";
+import { PocLinks } from "./Pocs";
 
 const TABS: [string, string, (d: DealListItem) => boolean][] = [
   ["active", "Active", d => d.status === "confirmed" && !["delivered", "payment_due"].includes(d.stage.stage)],
@@ -22,15 +23,16 @@ export function Deals() {
 }
 
 // ───────────── the deal form (new + edit)
-type Form = Record<string, any> & { deliverables: Deliverable[]; items: DealItem[]; contacts: Contact[] };
+type Form = Record<string, any> & { deliverables: Deliverable[]; items: DealItem[]; contacts: Contact[]; poc_ids: number[] };
 const toForm = (v?: DealView): Form => v ? { ...v.deal, brand: v.brand.name, requires_approval: !!v.deal.requires_approval, needs_product: !!v.deal.needs_product, return_product: !!v.deal.return_product,
-  show_in_kit: !!v.deal.show_in_kit, deliverables: v.deliverables, items: v.items, contacts: v.contacts,
+  show_in_kit: !!v.deal.show_in_kit, deliverables: v.deliverables, items: v.items, contacts: [], poc_ids: v.pocs.map(p => p.id), agency_id: v.deal.agency_id ?? "", agency_cut: v.deal.agency_cut ?? "",
   product_dispatched_at: v.deal.product_dispatched_at?.slice(0, 10) ?? "", product_received_at: v.deal.product_received_at?.slice(0, 10) ?? "", returned_at: v.deal.returned_at?.slice(0, 10) ?? "", collab_added_at: v.deal.collab_added_at?.slice(0, 10) ?? "" }
-  : { brand: "", type: "collab", package: "", fee: "", requires_approval: true, needs_product: true, show_in_kit: true, deliverables: [{ kind: "reel", qty: 1, label: null }], items: [], contacts: [] };
+  : { brand: "", type: "collab", package: "", fee: "", requires_approval: true, needs_product: true, show_in_kit: true, deliverables: [{ kind: "reel", qty: 1, label: null }], items: [], contacts: [], poc_ids: [], agency_id: "", paid_by: "brand", agency_cut: "" };
 const DAY_MOMENTS = ["product_dispatched_at", "product_received_at", "returned_at", "collab_added_at"];
 function toBody(f: Form) {
   const { id, brand_id, status, hold_from, created_at, updated_at, pitched_reel_id, pitch_stats, ...rest } = f;
-  const b: any = clean(rest, ["fee", "affiliate_pct"]);
+  const b: any = clean(rest, ["fee", "affiliate_pct", "agency_id", "agency_cut"]);
+  if (!b.agency_id) { b.agency_id = null; b.paid_by = "brand"; b.agency_cut = null; }
   for (const k of DAY_MOMENTS) if (b[k]) b[k] = new Date(b[k] + "T12:00:00+05:30").toISOString();
   b.items = f.items.filter(i => i.name || i.url || i.worth).map(i => clean(i as any, ["worth"]));
   b.contacts = f.contacts.filter(c => c.name || c.phone || c.email || c.role).map(c => clean(c as any));
@@ -40,7 +42,11 @@ function toBody(f: Form) {
 
 function DealForm({ initial, onSave, onCancel, saveLabel }: { initial: Form; onSave: (b: any) => Promise<void>; onCancel?: () => void; saveLabel: string }) {
   const { d, f, patch } = useDraft<Form>(initial); const toast = useToast(); const [busy, setBusy] = useState(false);
-  const pk = useGet<Package[]>("/packages"), brands = useGet<{ name: string }[]>("/brands");
+  const pk = useGet<Package[]>("/packages"), brands = useGet<{ id: number; name: string }[]>("/brands"), ags = useGet<Agency[]>("/agencies"), allPocs = useGet<Poc[]>("/pocs");
+  const brandId = brands.data?.find(b => b.name.trim().toLowerCase() === String(d.brand).trim().toLowerCase())?.id;
+  const options = (allPocs.data || []).filter(p => (brandId && p.brand_id === brandId) || (d.agency_id && p.agency_id === +d.agency_id));
+  const togglePoc = (id: number) => patch({ poc_ids: d.poc_ids.includes(id) ? d.poc_ids.filter(x => x !== id) : [...d.poc_ids, id] });
+  const newAgency = async () => { const name = prompt("Agency name"); if (!name) return; try { const a = await api("POST", "/agencies", { name }); patch({ agency_id: a.id }); } catch (x: any) { toast("⚠ " + x.message); } };
   const list = <K extends "deliverables" | "items" | "contacts">(k: K, i: number, p: object) => patch({ [k]: d[k].map((x: any, j: number) => (j === i ? { ...x, ...p } : x)) } as any);
   const pickPackage = (name: string) => { const p = pk.data?.find(x => x.name === name); patch({ package: name, ...(p && p.deliverables.length ? { deliverables: p.deliverables } : {}), ...(p?.price && !d.fee ? { fee: p.price.replace(/[^\d]/g, "") } : {}) }); };
   const chk = (k: string, label: string) => <label className="check"><input type="checkbox" checked={!!d[k]} onChange={e => patch({ [k]: e.target.checked })} /> {label}</label>;
@@ -52,6 +58,10 @@ function DealForm({ initial, onSave, onCancel, saveLabel }: { initial: Form; onS
       <label className="f">Fee (₹)<small>empty = barter</small><input {...f("fee")} inputMode="numeric" placeholder="e.g. 3000" /></label>
       <label className="f">Affiliate %<small>empty = no affiliate</small><input {...f("affiliate_pct")} inputMode="decimal" /></label>
       <label className="f">Who reached out<select {...f("source")}><option value="">—</option><option value="inbound">They reached out</option><option value="outbound">We reached out</option><option value="mediakit">Media kit form</option><option value="pitched">We pitched a posted reel</option><option value="agency">Agency</option></select></label>
+      <label className="f">Agency<small>if it came through one</small><select value={d.agency_id || ""} onChange={e => e.target.value === "new" ? newAgency() : patch({ agency_id: e.target.value, ...(e.target.value ? { source: "agency" } : {}) })}>
+        <option value="">— No agency</option>{ags.data?.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}<option value="new">+ New agency…</option></select></label>
+      {d.agency_id ? <label className="f">Who pays us<select {...f("paid_by")}><option value="brand">The brand</option><option value="agency">The agency</option></select></label> : null}
+      {d.agency_id ? <label className="f">Agency's cut (₹)<small>leave empty if they didn't tell</small><input {...f("agency_cut")} inputMode="numeric" /></label> : null}
       <label className="f">Email<input {...f("email")} type="email" /></label>
       <label className="f">Their Instagram<input {...f("instagram")} placeholder="@brand" /></label>
       <label className="f">Shoot by<input {...f("shoot_by")} type="date" /></label>
@@ -78,11 +88,16 @@ function DealForm({ initial, onSave, onCancel, saveLabel }: { initial: Form; onS
       <button type="button" className="x" onClick={() => patch({ items: d.items.filter((_, j) => j !== i) })}>✕</button></div>)}</div>
       <button type="button" onClick={() => patch({ items: [...d.items, { product_id: null, name: "", url: "", worth: null, affiliate_url: null }] })}>+ Add product</button></div>}
 
-    <div><h3>Contacts</h3><div className="list">{d.contacts.map((x, i) => <div key={i} className="rowedit">
+    <div><h3>POCs on this deal <span className="muted small">(from the brand{d.agency_id ? " and the agency" : ""})</span></h3>
+      {options.length ? <div className="list">{options.map(p => <label key={p.id} className="check item" style={{ justifyContent: "flex-start", gap: 8 }}>
+        <input type="checkbox" checked={d.poc_ids.includes(p.id)} onChange={() => togglePoc(p.id)} /> <b>{p.name}</b> <span className="muted small">{p.agency_id ? "🏢 agency" : "🏷️ brand"}{p.role ? ` · ${p.role}` : ""}{p.phone ? ` · ${p.phone}` : ""}</span></label>)}</div>
+        : <p className="muted small">{brandId ? "No one saved for this brand yet — add them below (they're saved to the brand)." : "New brand — add its people below (they're saved to the brand)."}</p>}
+      <div className="list">{d.contacts.map((x, i) => <div key={i} className="rowedit">
       <input placeholder="Name" value={x.name || ""} onChange={e => list("contacts", i, { name: e.target.value })} /><input placeholder="Role" value={x.role || ""} onChange={e => list("contacts", i, { role: e.target.value })} />
       <input placeholder="Phone" value={x.phone || ""} onChange={e => list("contacts", i, { phone: e.target.value })} /><input placeholder="Email" value={x.email || ""} onChange={e => list("contacts", i, { email: e.target.value })} />
       <button type="button" className="x" onClick={() => patch({ contacts: d.contacts.filter((_, j) => j !== i) })}>✕</button></div>)}</div>
-      <button type="button" onClick={() => patch({ contacts: [...d.contacts, { name: "", role: "", phone: "", email: "" }] })}>+ Add contact</button></div>
+      <button type="button" onClick={() => patch({ contacts: [...d.contacts, { name: "", role: "", phone: "", email: "" }] })}>+ New brand POC</button>
+      {d.agency_id ? <span className="muted small"> · agency people are added on the <Link to={`/agencies/${d.agency_id}`}>agency's page</Link></span> : null}</div>
 
     <div className="grid2"><label className="f">Brand's script<textarea {...f("brief_script")} rows={5} /></label><label className="f">Brand's must-haves<small>one per line</small><textarea {...f("brief_rules")} rows={5} placeholder={"Show the logo in the first 3 seconds\nTag @brand"} /></label></div>
     <div className="grid2"><label className="f">Their message<textarea {...f("message")} rows={2} /></label><label className="f">Our notes<textarea {...f("notes")} rows={2} /></label></div>
@@ -91,8 +106,8 @@ function DealForm({ initial, onSave, onCancel, saveLabel }: { initial: Form; onS
 }
 
 export function NewDeal() {
-  const nav = useNavigate();
-  return <Page title="New deal" back={{ to: "/deals", label: "Deals" }}><Card><DealForm initial={toForm()} saveLabel="Create deal" onSave={async b => { const d = await api("POST", "/deals", b); nav(`/deals/${d.id}`); }} /></Card></Page>;
+  const nav = useNavigate(), [sp] = useSearchParams(), ag = sp.get("agency");
+  return <Page title="New deal" back={{ to: "/deals", label: "Deals" }}><Card><DealForm initial={{ ...toForm(), ...(ag ? { agency_id: +ag, source: "agency" } : {}) }} saveLabel="Create deal" onSave={async b => { const d = await api("POST", "/deals", b); nav(`/deals/${d.id}`); }} /></Card></Page>;
 }
 
 // ───────────── one deal
@@ -124,13 +139,14 @@ export function DealPage() {
         <Card title="The deal" right={!edit && <button onClick={() => setEdit(true)}>✏️ Edit</button>}>
           {edit ? <DealForm initial={toForm(v)} saveLabel="Save deal" onCancel={() => setEdit(false)} onSave={async b => { await api("PATCH", `/deals/${d.id}`, b); setEdit(false); }} />
             : <KV rows={[["Type", TYPE[d.type]], ["Package", d.package], ["Fee", d.fee ? rupees(d.fee) : "Barter"], ["Affiliate", d.affiliate_pct != null ? `💰 ${d.affiliate_pct}%` : ""],
+              ["Agency", v.agency && <><Link to={`/agencies/${v.agency.id}`}>🏢 {v.agency.name}</Link> · {d.paid_by === "agency" ? "they pay us" : "brand pays us"} · cut {d.agency_cut != null ? rupees(d.agency_cut) : "not told"}</>],
               ["Who reached out", d.source], ["Email", d.email && <a href={`mailto:${d.email}`}>{d.email}</a>], ["Instagram", d.instagram], ["Approval", d.requires_approval ? "Brand approves before posting" : "No approval needed"],
               ["Shoot by", d.shoot_by && fmtDay(d.shoot_by, true)], ["Post by", d.post_by && fmtDay(d.post_by, true)], ["Payment due", d.payment_due && fmtDay(d.payment_due, true)],
               ["Product", !d.needs_product ? "No product" : d.product_received_at ? `📬 received ${fmtDay(d.product_received_at, true)}` : d.product_dispatched_at ? `🚚 dispatched ${fmtDay(d.product_dispatched_at)}` : "not received yet"],
               ["Goes back", d.return_product ? (d.returned_at ? `↩ sent back ${fmtDay(d.returned_at)}` : "↩ yes — not sent yet") : ""],
               ["Other deliverables", v.deliverables.filter(x => x.kind === "other").map(x => `${x.done ? "✅" : "☐"} ${x.label}`).join("\n")],
               ["Products they send", v.items.map(i => `${i.name || "Product"}${i.worth ? " · " + rupees(i.worth) : ""}`).join("\n")],
-              ["Contacts", v.contacts.map(c => [c.name, c.role, c.phone, c.email].filter(Boolean).join(" · ")).join("\n")], ["Media kit", d.show_in_kit ? `Shown${d.kit_views ? " · ▶ " + d.kit_views : ""}` : "Hidden"],
+              ["POCs", v.pocs.length ? <div className="stack" style={{ gap: 4 }}>{v.pocs.map(p => <span key={p.id}>👤 <b>{p.name}</b> <span className="muted small">{p.agency_id ? "(agency)" : ""}</span> <PocLinks p={p} /></span>)}</div> : ""], ["Media kit", d.show_in_kit ? `Shown${d.kit_views ? " · ▶ " + d.kit_views : ""}` : "Hidden"],
               ["Their message", d.message], ["Our notes", d.notes]]} />}
         </Card>
         <DealMoney v={v} />

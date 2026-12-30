@@ -122,7 +122,7 @@ export async function migrateLegacy(env: Env, { dryRun = false } = {}) {
   let nextReel = Math.max(0, ...reels.map(r => +r.id)) + 1;
 
   // deals + their lists + money
-  const dealIds = new Set<number>(), dealBrand = new Map<number, number>();
+  const dealIds = new Set<number>(), dealBrand = new Map<number, number>(); let pocId = 0;
   for (const e of enquiries) {
     const status = DEAL_STATUS[e.status] || "new", agreedBefore = !!(e.received_on || e.live_on || e.reel_code || e.dispatched_on);
     const fee = e.payment === "Barter" ? null : rupees(e.price), brandId = brandFor(e.brand);
@@ -138,7 +138,9 @@ export async function migrateLegacy(env: Env, { dryRun = false } = {}) {
       pitchedReel, str(e.pitch_stats), e.created || t, e.updated || t);
     dealIds.add(+e.id); dealBrand.set(+e.id, brandId); count("deals");
     for (const d of deliverablesOf(e, pkgs)) add("INSERT INTO deal_deliverables (deal_id, kind, qty, label, done) VALUES (?, ?, ?, ?, ?)", e.id, d.kind, d.qty, d.label, d.done);
-    for (const c of json<Row[]>(e.contacts, [])) if (c && (c.name || c.phone || c.role)) add("INSERT INTO deal_contacts (deal_id, name, role, phone) VALUES (?, ?, ?, ?)", e.id, str(c.name), str(c.role), str(c.phone));
+    for (const c of json<Row[]>(e.contacts, [])) if (c && (c.name || c.phone || c.role)) {   // old per-deal contacts → the brand's POCs, linked to the deal
+      const pid = ++pocId; add("INSERT INTO pocs (id, brand_id, name, role, phone, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)", pid, brandId, str(c.name) || str(c.phone) || "Contact", str(c.role), str(c.phone), e.created || now(), e.created || now());
+      add("INSERT INTO deal_pocs (deal_id, poc_id) VALUES (?, ?)", e.id, pid); }
     // items: the products the brand sends (worth counts in earnings once received)
     let items = json<Row[] | null>(e.deal_items, null);
     if (!items) items = e.no_product === "1" || !(e.product_value || e.product_link) ? [] : [{ name: "", link: e.product_link, value: e.product_value }];
@@ -244,7 +246,7 @@ export async function migrateLegacy(env: Env, { dryRun = false } = {}) {
   if (dryRun) return { dryRun: true, statements: S.length, report, notes };
   // empty v2, then copy (children before parents)
   const wipe = ["hits", "settings", "packages", "event_files", "events", "agreements", "earnings", "reel_products", "trial_reels", "concept_products", "reels", "concepts",
-    "deal_contacts", "deal_items", "deal_deliverables", "deals", "product_categories", "product_links", "products", "categories", "brands", "media"].map(x => db.stmt(`DELETE FROM ${x}`));
+    "deal_pocs", "pocs", "agencies", "deal_items", "deal_deliverables", "deals", "product_categories", "product_links", "products", "categories", "brands", "media"].map(x => db.stmt(`DELETE FROM ${x}`));
   await db.batch(wipe);
   for (let i = 0; i < S.length; i += 80) await db.batch(S.slice(i, i + 80));
   // open deals: one planned concept per reel / post / story still owed

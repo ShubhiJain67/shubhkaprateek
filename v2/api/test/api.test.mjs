@@ -130,6 +130,31 @@ test("posting onto an existing reel keeps its products + title", async () => {
   const after = ok(await t.api("GET", `/reels/${r.id}`)); assert.deepEqual(after.product_ids, [p.id]); assert.equal(after.title, "Instagram caption"); assert.equal(after.concept_id, c.id);
 });
 
+test("agencies + POCs: a deal has ≤1 agency, any POCs from its brand or agency; agency pays → earnings show the agency", async () => {
+  const ag = ok(await t.api("POST", "/agencies", { name: "Buzz Media", website: "https://buzz.example" }), 201);
+  assert.equal((await t.api("POST", "/agencies", { name: "buzz media" })).status, 409, "names are unique, any case");
+  const aPoc = ok(await t.api("POST", "/pocs", { agency_id: ag.id, name: "Kabir", role: "Account manager", phone: "+91 98" }), 201);
+  assert.equal((await t.api("POST", "/pocs", { name: "Nobody" })).status, 400, "needs a brand or an agency");
+  const d = ok(await t.api("POST", "/deals", { brand: "Agency Brand Co", fee: 8000, agency_id: ag.id, paid_by: "agency", agency_cut: 2000,
+    contacts: [{ name: "Meera", role: "Brand manager", phone: "+91 97" }], deliverables: [{ kind: "reel", qty: 1 }] }), 201);
+  let v = ok(await t.api("GET", `/views/deals/${d.id}`));
+  assert.equal(v.agency.name, "Buzz Media"); assert.deepEqual(v.pocs.map(p => p.name), ["Meera"], "new contact became a brand POC on the deal");
+  assert.deepEqual(v.poc_options.map(p => p.name).sort(), ["Kabir", "Meera"]);
+  ok(await t.api("PATCH", `/deals/${d.id}`, { poc_ids: [v.pocs[0].id, aPoc.id] }));
+  v = ok(await t.api("GET", `/views/deals/${d.id}`)); assert.equal(v.pocs.length, 2);
+  const other = ok(await t.api("POST", "/pocs", { brand_id: ok(await t.api("GET", "/views/deals/" + dealId)).deal.brand_id, name: "Someone else" }), 201);
+  assert.equal((await t.api("PATCH", `/deals/${d.id}`, { poc_ids: [other.id] })).status, 400, "another brand's POC can't be on this deal");
+  ok(await t.api("POST", `/deals/${d.id}/move`, { to: "confirmed" }));
+  const fee = ok(await t.api("GET", `/views/deals/${d.id}`)).earnings.find(e => e.source === "fee"); assert.equal(fee.agency_id, ag.id, "agency pays");
+  const av = ok(await t.api("GET", `/views/agencies/${ag.id}`));
+  assert.equal(av.deals.length, 1); assert.equal(av.deals[0].agency, "Buzz Media"); assert.equal(av.cuts.total, 2000); assert.equal(av.pocs[0].name, "Kabir");
+  assert.equal((await t.api("DELETE", `/agencies/${ag.id}`)).status, 409, "can't delete an agency with deals");
+  // taking the agency off: paid by brand again, the agency's POC leaves the deal
+  ok(await t.api("PATCH", `/deals/${d.id}`, { agency_id: null }));
+  v = ok(await t.api("GET", `/views/deals/${d.id}`));
+  assert.equal(v.deal.paid_by, "brand"); assert.deepEqual(v.pocs.map(p => p.name), ["Meera"]); assert.equal(v.earnings.find(e => e.source === "fee").agency_id, null);
+});
+
 test("can't post without a link, and a deal can't close with a posted piece missing its link", async () => {
   const d = ok(await t.api("POST", "/deals", { brand: "Link Check Co", deliverables: [{ kind: "story", qty: 1 }], needs_product: false }), 201);
   ok(await t.api("POST", `/deals/${d.id}/move`, { to: "confirmed" }));

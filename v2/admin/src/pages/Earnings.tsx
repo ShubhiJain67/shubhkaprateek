@@ -22,7 +22,7 @@ export function Earnings() {
       <Card title="Lines" right={<select value={src} onChange={e => setSrc(e.target.value)} style={{ width: "auto" }}><option value="all">Everything</option>{Object.entries(SRC).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>}>
         <div className="tablebox"><table className="table"><thead><tr><th>Day</th><th>What</th><th>From</th><th>₹</th><th>Status</th></tr></thead><tbody>{lines.slice(0, 400).map(l => <tr key={l.id}>
           <td className="small">{fmtDay(l.earned_on, true)}</td><td>{SRC[l.source].split(" ")[0]} {l.label}{l.source === "amazon" && l.extra?.items ? <span className="muted small"> · {l.extra.items} sold</span> : ""}</td>
-          <td className="small">{l.deal_id ? <Link to={`/deals/${l.deal_id}`}>{l.brand || "deal"}</Link> : l.brand}</td><td><b>{rupees(l.amount)}</b></td>
+          <td className="small">{l.deal_id ? <Link to={`/deals/${l.deal_id}`}>{l.brand || "deal"}</Link> : l.brand}{l.agency && <span className="muted"> · paid by {l.agency}</span>}</td><td><b>{rupees(l.amount)}</b></td>
           <td className="small">{l.status === "received" ? "✅" : "⏳ pending"}{l.due_on && l.status === "pending" ? ` · due ${fmtDay(l.due_on)}` : ""}</td></tr>)}</tbody></table></div>
       </Card></div>
       <div className="stack">
