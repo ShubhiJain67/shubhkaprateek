@@ -12,10 +12,13 @@ export function Products() {
   const list = data.filter(p => (!q || (p.name + " " + (p.brand || "")).toLowerCase().includes(q.toLowerCase())) && (show === "all" || (show === "live" ? p.visible : !p.visible)));
   return <Page title="Products" actions={<><input placeholder="Search…" value={q} onChange={e => setQ(e.target.value)} style={{ width: 200 }} /><Link to="/products/new" className="btn main">+ Product</Link></>}>
     <div className="row">{[["all", `All ${data.length}`], ["live", `On the website ${data.filter(p => p.visible).length}`], ["off", `Not on it ${data.filter(p => !p.visible).length}`]].map(([k, t]) => <button key={k} className={`chip${show === k ? " on" : ""}`} onClick={() => setShow(k)}>{t}</button>)}</div>
-    <div className="tablebox"><table className="table"><thead><tr><th></th><th>Product</th><th>Brand</th><th>Categories</th><th>Website</th><th>Added</th></tr></thead><tbody>
-      {list.map(p => <tr key={p.id} style={{ cursor: "pointer" }} onClick={() => nav(`/products/${p.id}`)}><td><img className="thumb" src={media(p.links[0]?.image)} alt="" /></td><td><b>{p.name}</b> {p.coupon && <span className="pill">🏷️ {p.coupon.code}</span>}</td>
-        <td className="small">{p.brand}</td><td className="small">{p.categories.join(", ")}</td><td className="small">{p.visible ? "✅ live" : p.hidden ? "🙈 hidden" : "⏳ waiting on its content"}</td><td className="small muted">{fmtDay(p.created_at)}</td></tr>)}
-    </tbody></table></div>
+    <div className="tiles">{list.map(p => <Link key={p.id} to={`/products/${p.id}`} className="tile product-tile">
+      <span className="tile-img">{p.links[0]?.image ? <img src={media(p.links[0].image)} alt="" loading="lazy" /> : <span className="muted">No photo</span>}
+        <span className={`tile-badge ${p.visible ? "live" : "off"}`}>{p.visible ? "✅ Live" : p.hidden ? "🙈 Hidden" : "⏳ Waiting"}</span></span>
+      <b className="tile-name">{p.name}</b>
+      <span className="tile-sub">{p.brand || "No brand"} · #{p.id} · {fmtDay(p.created_at)}</span>
+      {p.coupon && <span className="tile-tags"><span className="pill">🏷️ {p.coupon.code}</span></span>}
+    </Link>)}</div>
   </Page>;
 }
 

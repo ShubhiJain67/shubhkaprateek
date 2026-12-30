@@ -11,12 +11,12 @@ export function Brands() {
   const list = data.filter(b => !q || b.name.toLowerCase().includes(q.toLowerCase()));
   return <Page title="Brands" actions={<><input placeholder="Search…" value={q} onChange={e => setQ(e.target.value)} style={{ width: 200 }} />
     <button className="main" onClick={async () => { const name = prompt("Brand name"); if (!name) return; try { const b = await api("POST", "/brands", { name }); nav(`/brands/${b.id}`); } catch (e: any) { toast("⚠ " + e.message); } }}>+ Brand</button></>}>
-    <div className="tablebox"><table className="table"><thead><tr><th></th><th>Brand</th><th>Instagram</th><th>Deals</th><th>Products</th><th>Code</th><th>Tracked link</th></tr></thead><tbody>
-      {list.map(b => <tr key={b.id} style={{ cursor: "pointer" }} onClick={() => nav(`/brands/${b.id}`)}>
-        <td>{b.logo ? <img className="logo-s" src={media(b.logo)} alt="" /> : <span className="logo-s" style={{ display: "inline-block" }} />}</td>
-        <td><b>{b.name}</b>{b.followers ? <span className="muted small"> · {b.followers.toLocaleString("en-IN")}</span> : null}</td><td className="small">{b.instagram}</td>
-        <td>{b.deals || ""}</td><td>{b.products || ""}</td><td>{b.coupon ? <span className="pill">🏷️ {b.coupon.code}</span> : ""}</td><td className="small">{b.go_code ? `/go/${b.go_code}` : ""}</td></tr>)}
-    </tbody></table></div>
+    <div className="tiles">{list.map(b => <Link key={b.id} to={`/brands/${b.id}`} className="tile brand-tile">
+      {b.logo ? <img className="brand-logo" src={media(b.logo)} alt="" /> : <span className="brand-logo none">{b.name.slice(0, 1).toUpperCase()}</span>}
+      <b className="tile-name">{b.name}</b>
+      {(b.instagram || b.followers) && <span className="tile-sub">{b.instagram}{b.instagram && b.followers ? " · " : ""}{b.followers ? `${b.followers.toLocaleString("en-IN")} followers` : ""}</span>}
+      <span className="tile-tags">{b.deals ? <span className="pill">🤝 {b.deals}</span> : null}{b.products ? <span className="pill">🛍 {b.products}</span> : null}{b.coupon ? <span className="pill">🏷️ {b.coupon.code}</span> : null}{b.go_code ? <span className="pill">🔗</span> : null}</span>
+    </Link>)}</div>
   </Page>;
 }
 
