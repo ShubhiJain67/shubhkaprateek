@@ -281,6 +281,30 @@
     watchMedia(box);
   }
 
+  // ---------- Landing page: "Find the reel you saw" (latest reels) + "Shop by category" tiles ----------
+  function renderReelRow() {
+    const box = $("reelrow"); if (!box) return;
+    const list = reels.slice(0, 10).map(r => ({ r, c: (permalink(r.reel).split("/")[4] || "") })).filter(x => x.c);
+    if (!list.length) return;
+    box.innerHTML = `<div class="nf-head"><span class="feat-label">🎬 Find the reel you saw</span><button class="lk" type="button" data-allreels>All reels →</button></div>
+      <div class="rr-row">${list.map(({ r, c }) => `<a class="rr" href="/reel/${esc(c)}" data-reel="${esc(c)}"><img loading="lazy" src="${esc(r.cover || `/assets/covers/${c}.jpg`)}" alt="" onerror="this.remove()"><span class="rr-t">${esc(cleanTitle(r.title))}</span></a>`).join("")}</div>`;
+    box.dataset.ready = "1";
+  }
+  const CAT_TILES = 8;
+  function renderCatGrid() {
+    const box = $("catgrid"); if (!box) return;
+    const withN = tops().map(c => ({ c, ps: products.filter(p => inCat(p, c.id)) })).filter(x => x.ps.length >= 3);
+    // themes first (in your Categories order), then the biggest product types
+    // up to 5 themes (in your Categories order — move one up there to give it a tile), then the biggest product types
+    const list = [...withN.filter(x => x.c.theme).slice(0, 5), ...withN.filter(x => !x.c.theme).sort((a, b) => b.ps.length - a.ps.length)].slice(0, CAT_TILES);
+    if (!list.length) return;
+    const photo = ps => { const p = [...ps].filter(p => variantOf(p, 0).image).sort((a, b) => (+b.id || 0) - (+a.id || 0))[0]; return p ? sized(variantOf(p, 0).image, 300) : ""; };
+    box.innerHTML = `<div class="nf-head"><span class="feat-label">🛍️ Shop by category</span></div>
+      <div class="cg-grid">${list.map(({ c, ps }) => { const src = photo(ps);
+        return `<button class="cg-tile" type="button" data-cg="${esc(c.id)}"><span class="cg-img">${src ? `<img loading="lazy" src="${esc(src)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}<span class="cg-emoji">${esc(c.emoji || "")}</span></span><b>${esc(c.name)}</b><small>${ps.length}</small></button>`; }).join("")}</div>`;
+    box.dataset.ready = "1";
+  }
+
   // ---------- Newly discovered: the products added most recently (newest first), a swipeable row on the landing page ----------
   const NEW_COUNT = 8;
   function renderNewfound() {
@@ -472,6 +496,8 @@
     // featured tile only on the plain landing page (not while searching or filtering)
     $("featured").hidden = !$("featured").dataset.ready || !!raw || active !== "all";
     if ($("newfound")) $("newfound").hidden = !$("newfound").dataset.ready || !!raw || active !== "all" || view === "reels";
+    // the landing blocks (latest reels + category tiles) only on the plain landing page
+    for (const id of ["reelrow", "catgrid"]) if ($(id)) $(id).hidden = !$(id).dataset.ready || !!raw || active !== "all" || view === "reels";
     renderChips();
     draw();
     const u = new URLSearchParams();
@@ -795,8 +821,15 @@
     else { closeReel(); const v = new URLSearchParams(location.search).get("view"); setView(v === "reels" ? "reels" : view); }
   });
 
+  renderReelRow();
+  renderCatGrid();
   renderFeatured();
   renderNewfound();
+  document.addEventListener("click", e => {
+    const t = e.target.closest("[data-cg]");
+    if (t) { active = t.dataset.cg; $("q").value = ""; setView("products"); track("category-tile", { c: active }); document.querySelector(".toolbar").scrollIntoView({ behavior: "smooth" }); return; }
+    if (e.target.closest("[data-allreels]")) { active = "all"; $("q").value = ""; setView("reels"); document.querySelector(".toolbar").scrollIntoView({ behavior: "smooth" }); }
+  });
   // Reel CTA links: shubhkaprateek.com/?from=<reel code> opens that reel's page and records which reel sent the
   // visitor (Umami → Events → "from-reel"). The bot sends this link after you add a reel; /link gets it any time.
   // Tracking links: shubhkaprateek.com/?from=<any name you like> (e.g. ?from=queaky in an auto-DM).
