@@ -46,6 +46,7 @@ export function InvoicePage() {
   return <Page title={<>🧾 {i.number || "Draft invoice"} <span className="sub">· {i.bill_to_name}</span></>} back={{ to: "/invoices", label: "Invoices" }} actions={<InvoicePill i={i} />}
     sub={<div className="row">
       {i.status === "draft" && <Act className="ok" disabled={i.missing.some(m => m.required)} title={i.missing.some(m => m.required) ? "Fill in what's missing first" : ""} confirm="Issue it? It gets the next invoice number and can't be edited after." run={() => api("POST", `/invoices/${i.id}/issue`)} done="🧾 Issued — copy the link and send it">🧾 Issue invoice</Act>}
+      {i.status === "draft" && <a className="btn" href={`https://shubhkaprateek.com/invoice?draft=${i.id}`} target="_blank" rel="noopener" title="Shows the last saved version — press Save draft first">👀 Preview ↗</a>}
       {i.token && <><a className="btn" href={invoiceUrl(i.token)} target="_blank" rel="noopener">👀 Open / PDF ↗</a><button onClick={copy}>🔗 Copy link</button></>}
       {i.deal_id && <Link className="btn" to={`/deals/${i.deal_id}`}>🤝 The deal{i.state !== "paid" && i.status === "issued" ? " (mark payment there)" : ""}</Link>}
       <span style={{ marginLeft: "auto" }} />
@@ -106,7 +107,7 @@ function InvoiceForm({ i }: { i: Invoice }) {
         <button type="button" onClick={() => setD({ ...d, lines: [...d.lines, { description: "", qty: "1", rate: "" }] })}>+ Line</button></div>
       <p className="small" style={{ margin: 0 }}>Subtotal <b>{rupees(sub)}</b>{tds ? <> · TDS − {rupees(tds)}</> : null} · <b>Payable {rupees(sub - tds)}</b></p>
       <label className="f">Notes on the invoice<textarea rows={3} {...f("notes")} /></label>
-      <div className="row"><button className="main" disabled={busy}>{busy ? "…" : "Save draft"}</button><span className="muted small">Save, then press 🧾 Issue invoice at the top.</span></div>
+      <div className="row"><button className="main" disabled={busy}>{busy ? "…" : "Save draft"}</button><span className="muted small">Save, check it with 👀 Preview, then press 🧾 Issue invoice at the top.</span></div>
     </form></Card>;
 }
 

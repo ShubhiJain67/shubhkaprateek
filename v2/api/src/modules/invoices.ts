@@ -97,7 +97,7 @@ async function saveLines(db: Db, id: number, lines?: z.infer<typeof LineIn>[]) {
     ...lines.map((l, i) => db.stmt("INSERT INTO invoice_lines (invoice_id, position, description, qty, rate) VALUES (?, ?, ?, ?, ?)", id, i, l.description, l.qty, l.rate))]);
 }
 
-/** a draft filled in from a deal: bills whoever pays us, one line for the fee, the posted links in the notes */
+/** a draft filled in from a deal: bills whoever pays us, one line for the fee; notes left empty */
 export async function draftFromDeal(db: Db, dealId: number) {
   const d = await getDeal(db, dealId), brand = (await db.first<{ name: string }>("SELECT name FROM brands WHERE id = ?", d.brand_id))!.name;
   const agency = d.paid_by === "agency" && d.agency_id ? await db.first<{ id: number; name: string }>("SELECT id, name FROM agencies WHERE id = ?", d.agency_id) : null;
@@ -108,11 +108,10 @@ export async function draftFromDeal(db: Db, dealId: number) {
   const poc = await db.first<{ name: string; email: string | null }>(`SELECT p.name, p.email FROM pocs p JOIN deal_pocs dp ON dp.poc_id = p.id WHERE dp.deal_id = ? AND ${agency ? "p.agency_id = ?" : "p.brand_id = ?"} ORDER BY p.id LIMIT 1`, dealId, agency ? agency.id : d.brand_id);
   const dl = await db.all<{ kind: string; qty: number; label: string | null }>("SELECT kind, qty, label FROM deal_deliverables WHERE deal_id = ? ORDER BY id", dealId);
   const what = dl.map(x => x.kind === "other" ? x.label : `${x.qty} ${KIND_WORD[x.kind]?.[x.qty === 1 ? 0 : 1] ?? x.kind}`).filter(Boolean).join(" + ");
-  const links = await db.all<{ url: string }>("SELECT r.url FROM reels r JOIN concepts c ON c.id = r.concept_id WHERE c.deal_id = ? ORDER BY r.posted_at", dealId);
   const t = today();
   const terms = (await db.first<{ payment_days: number | null }>(`SELECT payment_days FROM ${agency ? "agencies" : "brands"} WHERE id = ?`, agency ? agency.id : d.brand_id))?.payment_days;
   return { deal_id: dealId, ...who, bill_to_attn: poc?.name ?? last?.bill_to_attn ?? null, bill_to_address: null, bill_to_gstin: null, bill_to_email: poc?.email ?? null, issue_date: t, due_date: d.payment_due && d.payment_due >= t ? d.payment_due : addDays(t, terms ?? 15), tds_pct: null,
-    notes: links.length ? `Content delivered:\n${links.map(l => l.url).join("\n")}` : null,
+    notes: null,   // no prefilled notes — you add your own if you want
     lines: [{ description: `${d.package || TYPE_WORD[d.type]} for ${brand}${what ? ` — ${what}` : ""}`, qty: 1, rate: d.fee ?? 0 }] };
 }
 
@@ -127,6 +126,10 @@ export const invoices = router()
   .get("/", async c => { const deal = c.req.query("deal_id"); return c.json(deal ? await readInvoices(c.var.db, "deal_id = ?", +deal) : await readInvoices(c.var.db)); })
   .get("/draft-from-deal/:id", async c => c.json(await draftFromDeal(c.var.db, idParam(c))))   // preview only, nothing saved
   .get("/:id", async c => c.json(await getInvoice(c.var.db, idParam(c))))
+  .get("/:id/preview", async c => {   // the invoice page exactly as the brand will see it — works for drafts too (dashboard only)
+    const db = c.var.db, i = await getInvoice(db, idParam(c));
+    return c.json(pageView(i, i.status === "draft" ? await getSetting(db, "invoice_profile", {}) : i.issuer));
+  })
   .post("/", async c => {
     const v = await body(c, InvoiceIn), db = c.var.db; if (v.deal_id) await getDeal(db, v.deal_id);
     return c.json(await getInvoice(db, await create(db, v)), 201);
@@ -169,12 +172,16 @@ export const invoices = router()
   })
   .delete("/:id", async c => { const id = idParam(c), db = c.var.db; draftOnly(await getInvoice(db, id)); await db.run("DELETE FROM invoices WHERE id = ?", id); return c.json({ ok: true }); });
 
+/** what the invoice page shows (issuer = your saved details when it was issued; for a draft, your details right now) */
+function pageView(i: Awaited<ReturnType<typeof getInvoice>>, issuer: unknown) {
+  return { number: i.number ?? "DRAFT", draft: i.status === "draft", status: i.state, issue_date: i.issue_date, due_date: i.due_date, issuer,
+    bill_to: { name: i.bill_to_name, attn: i.bill_to_attn, address: i.bill_to_address, gstin: i.bill_to_gstin, email: i.bill_to_email },
+    lines: i.lines.map(l => ({ description: l.description, qty: l.qty, rate: l.rate, amount: Math.round(l.qty * l.rate) })), subtotal: i.subtotal, tds_pct: i.tds_pct, tds: i.tds, payable: i.payable,
+    received: i.received, notes: i.notes, cancelled: i.status === "cancelled" ? { at: i.cancelled_at } : null };
+}
+
 /** public: the invoice page the brand opens (issued or cancelled only — drafts have no link) */
 export const invoicePublic = router().get("/:token", async c => {
   const db = c.var.db, r = await db.first<{ id: number }>("SELECT id FROM invoices WHERE token = ? AND status <> 'draft'", c.req.param("token")); if (!r) throw notFound("Invoice");
-  const i = await getInvoice(db, r.id);
-  return c.json({ number: i.number, status: i.state, issue_date: i.issue_date, due_date: i.due_date, issuer: i.issuer,
-    bill_to: { name: i.bill_to_name, attn: i.bill_to_attn, address: i.bill_to_address, gstin: i.bill_to_gstin, email: i.bill_to_email },
-    lines: i.lines.map(l => ({ description: l.description, qty: l.qty, rate: l.rate, amount: Math.round(l.qty * l.rate) })), subtotal: i.subtotal, tds_pct: i.tds_pct, tds: i.tds, payable: i.payable,
-    received: i.received, notes: i.notes, cancelled: i.status === "cancelled" ? { at: i.cancelled_at } : null });
+  const i = await getInvoice(db, r.id); return c.json(pageView(i, i.issuer));
 });
