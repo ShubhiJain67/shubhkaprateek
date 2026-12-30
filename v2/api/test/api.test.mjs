@@ -270,6 +270,8 @@ test("a lead for a brand that already has a deal is linked straight away — not
   assert.equal(r.linked, true); assert.equal(r.needs_approval, false);
   const l = ok(await t.api("GET", "/leads")).find(x => x.id === r.lead_id); assert.ok(l.deal_id && l.brand_id && l.approved_at);
   const n = ok(await t.api("POST", "/leads/relink")); assert.equal(typeof n.linked, "number");
+  ok(await t.api("PATCH", `/leads/${r.lead_id}`, { thread_key: "17846161824253428" }));
+  assert.equal(ok(await t.api("GET", "/leads")).find(x => x.id === r.lead_id).thread_key, "17846161824253428", "chat id saved for the Open chat link");
 });
 
 test("can't post without a link, and a deal can't close with a posted piece missing its link", async () => {

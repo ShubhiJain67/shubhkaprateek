@@ -135,7 +135,7 @@ export const leads = router()
     return c.json({ results: out, open: (await readLeads(db, "l.status = 'open'")).length });
   })
   .patch("/:id", async c => {
-    const id = idParam(c), v = await body(c, z.object({ kind: z.enum(KINDS).optional(), priority: z.number().int().min(1).max(5).optional(), summary: opt(zText(600)),
+    const id = idParam(c), v = await body(c, z.object({ thread_key: z.string().regex(/^\d{6,30}$/, "an Instagram chat id (digits)").optional(), kind: z.enum(KINDS).optional(), priority: z.number().int().min(1).max(5).optional(), summary: opt(zText(600)),
       brand_id: opt(z.number().int()), agency_id: opt(z.number().int()), deal_id: opt(z.number().int()) })), db = c.var.db;
     if (!(await db.first("SELECT 1 FROM leads WHERE id = ?", id))) throw notFound("Lead");
     await db.update("leads", id, { ...v, updated_at: now() }); return c.json((await readLeads(db, "l.id = ?", id))[0]);
