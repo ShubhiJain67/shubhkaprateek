@@ -28,7 +28,7 @@ export interface Deal {
   show_in_kit: number; kit_views: string | null; pitched_reel_id: number | null; agency_id: number | null; paid_by: "brand" | "agency"; agency_cut: number | null;
   handover_via: "drive" | "whatsapp" | "email" | "instagram" | "not_required" | null; handover_url: string | null; handover_at: string | null; created_at: string; updated_at: string;
 }
-export interface Agency { id: number; name: string; website: string | null; instagram: string | null; notes: string | null; legal_name?: string | null; address?: string | null; gstin?: string | null; billing_email?: string | null; deals?: number; pocs?: number; created_at: string }
+export interface Agency { id: number; name: string; logo?: string | null; website: string | null; instagram: string | null; notes: string | null; legal_name?: string | null; address?: string | null; gstin?: string | null; billing_email?: string | null; deals?: number; pocs?: number; created_at: string }
 export interface Poc { id: number; brand_id: number | null; agency_id: number | null; name: string; role: string | null; phone: string | null; email: string | null; instagram: string | null; notes: string | null }
 export interface DealView { deal: Deal; brand: Brand; agency: Agency | null; stage: Stage; deliverables: Deliverable[]; items: DealItem[]; pocs: Poc[]; poc_options: Poc[]; concepts: Concept[]; earnings: Earning[]; history: HistoryLine[]; agreements: { id: number; token: string; active: number; signed_name: string | null; signed_at: string | null; created_at: string }[] }
 export interface Package { id: number; audience: "public" | "private" | "ugc"; name: string; price: string | null; items: string[]; deliverables: Deliverable[]; position: number }

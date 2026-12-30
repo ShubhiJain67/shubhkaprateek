@@ -1,7 +1,7 @@
 // Agencies: they bring us brand deals. Each has its people (POCs) and its deals.
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { api, useGet } from "../api";
+import { api, fileToData, media, useGet } from "../api";
 import { Act, Card, Empty, Ext, History, KV, Loading, Page, clean, fmtDay, rupees, useToast } from "../ui/ui";
 import { DealRow } from "./Today";
 import { PocsCard } from "./Pocs";
@@ -12,7 +12,7 @@ export function Agencies() {
   if (!data) return <Loading error={error} />;
   return <Page title="Agencies" actions={<button className="main" onClick={async () => { const name = prompt("Agency name"); if (!name) return; try { const a = await api("POST", "/agencies", { name }); nav(`/agencies/${a.id}`); } catch (e: any) { toast("⚠ " + e.message); } }}>+ Agency</button>}>
     {data.length ? <div className="tiles">{data.map(a => <Link key={a.id} to={`/agencies/${a.id}`} className="tile brand-tile">
-      <span className="brand-logo none">{a.name.slice(0, 1).toUpperCase()}</span><b className="tile-name">{a.name}</b>
+      {a.logo ? <img className="brand-logo" src={media(a.logo)} alt="" /> : <span className="brand-logo none">{a.name.slice(0, 1).toUpperCase()}</span>}<b className="tile-name">{a.name}</b>
       {a.instagram && <span className="tile-sub">{a.instagram}</span>}
       <span className="tile-tags">{a.deals ? <span className="pill">🤝 {a.deals}</span> : null}{a.pocs ? <span className="pill">👤 {a.pocs}</span> : null}</span></Link>)}</div>
       : <Empty>No agencies yet. Add one here, or pick "+ New agency" on a deal.</Empty>}
@@ -24,7 +24,7 @@ export function AgencyPage() {
   const { id } = useParams(); const { data: v, error } = useGet<AgencyView>(`/views/agencies/${id}`); const [edit, setEdit] = useState(false); const nav = useNavigate();
   if (!v) return <Loading error={error} />;
   const a = v.agency, sum = (f: (e: Earning) => boolean) => v.earnings.filter(f).reduce((t, e) => t + e.amount, 0);
-  return <Page title={a.name} back={{ to: "/agencies", label: "Agencies" }} actions={<Link to={`/deals/new?agency=${a.id}`} className="btn">+ Deal via {a.name}</Link>}>
+  return <Page title={<span className="row">{a.logo && <img className="logo-s" style={{ width: 44, height: 44 }} src={media(a.logo)} alt="" />}{a.name}</span>} back={{ to: "/agencies", label: "Agencies" }} actions={<Link to={`/deals/new?agency=${a.id}`} className="btn">+ Deal via {a.name}</Link>}>
     <div className="stats">
       <div className="stat"><b>{v.deals.length}</b><span>deals</span></div>
       <div className="stat"><b>{rupees(sum(e => e.status === "received"))}</b><span>received from these deals</span></div>
@@ -56,5 +56,9 @@ function AgencyForm({ a, onDone }: { a: Agency; onDone: () => void }) {
     <h3 style={{ margin: "6px 0 0" }}>🧾 Billing details <span className="muted small">(for invoices when they pay you)</span></h3>
     <div className="grid2"><label className="f">Company name for invoices<input {...f("legal_name")} /></label><label className="f">GSTIN<input {...f("gstin")} /></label>
       <label className="f">Billing address<textarea rows={3} {...f("address")} /></label><label className="f">Billing / accounts email<input {...f("billing_email")} type="email" /></label></div>
-    <div className="row"><button className="main">Save</button><button type="button" onClick={onDone}>Cancel</button></div></form>;
+    <div className="row"><button className="main">Save</button><button type="button" onClick={onDone}>Cancel</button>
+      <label className="btn">🖼 {a.logo ? "Change logo" : "Upload logo"}<input type="file" accept="image/*" hidden onChange={async e => { const fl = e.target.files?.[0]; if (!fl) return; try { await api("POST", `/agencies/${a.id}/logo`, { data: await fileToData(fl, { maxSide: 400 }) }); toast("Logo saved"); } catch (x: any) { toast("⚠ " + x.message); } }} /></label>
+      {a.logo && <button type="button" onClick={async () => { await api("POST", `/agencies/${a.id}/logo`, { remove: true }); toast("Logo removed"); }}>Remove logo</button>}</div>
+    <div className="row"><input id="aglogourl" placeholder="…or paste an image link (e.g. right-click their Instagram picture → Copy image address)" style={{ flex: 1 }} />
+      <button type="button" onClick={async () => { const url = (document.getElementById("aglogourl") as HTMLInputElement).value.trim(); if (!url) return toast("Paste the image link first"); try { await api("POST", `/agencies/${a.id}/logo`, { url }); toast("Logo saved"); } catch (x: any) { toast("⚠ " + x.message); } }}>Use link</button></div></form>;
 }

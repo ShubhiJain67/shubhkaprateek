@@ -150,6 +150,9 @@ test("agencies + POCs: a deal has ≤1 agency, any POCs from its brand or agency
   const av = ok(await t.api("GET", `/views/agencies/${ag.id}`));
   assert.equal(av.deals.length, 1); assert.equal(av.deals[0].agency, "Buzz Media"); assert.equal(av.cuts.total, 2000); assert.equal(av.pocs[0].name, "Kabir");
   assert.equal((await t.api("DELETE", `/agencies/${ag.id}`)).status, 409, "can't delete an agency with deals");
+  const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
+  const lg = ok(await t.api("POST", `/agencies/${ag.id}/logo`, { data: png })); assert.match(lg.logo, /^\/media\//);
+  assert.equal(ok(await t.api("GET", "/agencies")).find(a => a.id === ag.id).logo, lg.logo);
   // taking the agency off: paid by brand again, the agency's POC leaves the deal
   ok(await t.api("PATCH", `/deals/${d.id}`, { agency_id: null }));
   v = ok(await t.api("GET", `/views/deals/${d.id}`));
@@ -207,6 +210,27 @@ test("content files for the brand: a Drive link, or sent another way, or not nee
   const v = ok(await t.api("GET", `/views/deals/${d.id}`)); assert.equal(v.deal.handover_via, "drive"); assert.ok(v.history.some(h => /Google Drive/.test(h.text)));
   ok(await t.api("PATCH", `/deals/${d.id}`, { handover_via: "whatsapp", handover_url: null }));
   assert.equal(ok(await t.api("GET", `/deals/${d.id}`)).handover_url, null);
+});
+
+test("leads: the inbox job creates agency + POC + deal + history; followed up hides it until they write again", async () => {
+  const item = { thread_key: "t-1", name: "Riya Sharma", handle: "@withriya.sharma", folder: "primary", kind: "paid", priority: 5, summary: "boAt Harry Potter range, 20s reel, ₹3,000–3,500",
+    their_at: "2026-12-25T01:48:00.000Z", their_text: "Reaching out for a small collaboration with boAt…",
+    agency: { name: "Lead Media Co", poc: { name: "Riya Sharma", phone: "7011132701", instagram: "withriya.sharma" } }, brand: { name: "Lead Brand X" },
+    brief: { type: "shoutout", fee: 3500, deliverables: [{ kind: "reel", qty: 1 }] } };
+  let r = ok(await t.api("POST", "/leads/ingest", { items: [item] })).results[0];
+  assert.equal(r.status, "open"); assert.ok(r.agency && r.brand && r.deal, "agency, brand and deal created");
+  const deal = ok(await t.api("GET", `/views/deals/${r.deal}`)); assert.equal(deal.deal.agency_id > 0, true); assert.equal(deal.deal.fee, 3500); assert.equal(deal.deal.type, "shoutout");
+  let today = ok(await t.api("GET", "/views/today")); assert.ok(today.reply_first.some(l => l.id === r.lead_id));
+  // the same thread again (no new message) creates nothing new
+  const again = ok(await t.api("POST", "/leads/ingest", { items: [item] })).results[0]; assert.equal(again.new_message, false); assert.equal(again.deal, undefined);
+  ok(await t.api("POST", `/leads/${r.lead_id}/followed-up`));
+  today = ok(await t.api("GET", "/views/today")); assert.ok(!today.reply_first.some(l => l.id === r.lead_id), "hidden after follow-up");
+  // they write again → back on Today; our reply after it → off again
+  ok(await t.api("POST", "/leads/ingest", { items: [{ ...item, their_at: new Date(Date.now() + 60e3).toISOString(), their_text: "Any update?" }] }));
+  today = ok(await t.api("GET", "/views/today")); assert.ok(today.reply_first.some(l => l.id === r.lead_id), "back when they message");
+  ok(await t.api("POST", "/leads/ingest", { items: [{ ...item, our_at: new Date(Date.now() + 120e3).toISOString() }] }));
+  today = ok(await t.api("GET", "/views/today")); assert.ok(!today.reply_first.some(l => l.id === r.lead_id), "our reply counts as followed up");
+  const ag = ok(await t.api("GET", `/views/agencies/${deal.deal.agency_id}`)); assert.ok(ag.history.some(h => /Instagram DM/.test(h.text))); assert.equal(ag.pocs[0].name, "Riya Sharma");
 });
 
 test("can't post without a link, and a deal can't close with a posted piece missing its link", async () => {

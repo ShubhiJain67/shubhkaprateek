@@ -11,6 +11,7 @@ import { Content, ConceptPage } from "./pages/Content";
 import { Brands, BrandPage } from "./pages/Brands";
 import { Agencies, AgencyPage } from "./pages/Agencies";
 import { Invoices, InvoicePage, MyDetails } from "./pages/Invoices";
+import { Leads } from "./pages/Leads";
 import { Products } from "./pages/Products";
 import { Categories } from "./pages/Categories";
 import { Reels } from "./pages/Reels";
@@ -28,14 +29,14 @@ function Login({ onIn }: { onIn: () => void }) {
   </form>;
 }
 
-const NAV: [string, string, string][] = [["", "🏠 Today", ""], ["calendar", "📅 Calendar", ""], ["deals", "🤝 Deals", "Work"], ["content", "🎬 Content", ""], ["earnings", "💰 Earnings", ""], ["invoices", "🧾 Invoices", ""], ["me", "👤 My details", ""],
+const NAV: [string, string, string][] = [["", "🏠 Today", ""], ["calendar", "📅 Calendar", ""], ["leads", "📩 Leads", "Work"], ["deals", "🤝 Deals", ""], ["content", "🎬 Content", ""], ["earnings", "💰 Earnings", ""], ["invoices", "🧾 Invoices", ""], ["me", "👤 My details", ""],
   ["agencies", "🏢 Agencies", ""], ["brands", "🏷️ Brands", "Catalogue"], ["products", "🛍 Products", ""], ["categories", "🗂 Categories", ""], ["reels", "🎞 Reels", ""], ["mediakit", "📄 Media kit", "Pages"], ["settings", "⚙️ Settings", ""]];
 
 function Shell() {
   const [open, setOpen] = useState(false), loc = useLocation();
   useEffect(() => { setOpen(false); window.scrollTo(0, 0); }, [loc.pathname]);
   const t = useGet<any>("/views/today");
-  const badge: Record<string, number> = { "": t.data ? t.data.overdue.length + t.data.review.length : 0, deals: t.data?.new_deals.length ?? 0 };
+  const badge: Record<string, number> = { "": t.data ? t.data.overdue.length + t.data.review.length : 0, deals: t.data?.new_deals.length ?? 0, leads: t.data?.reply_first?.length ?? 0 };
   return <div className="app">
     <nav className={`side${open ? " open" : ""}`}>
       <Link to="/" className="logo">ShubhKaPrateek</Link>
@@ -51,7 +52,7 @@ function Shell() {
         <Route path="/calendar" element={<Calendar />} />
         <Route path="/deals" element={<Deals />} /><Route path="/deals/new" element={<NewDeal />} /><Route path="/deals/:id" element={<DealPage />} />
         <Route path="/content" element={<Content />} /><Route path="/content/:id" element={<ConceptPage />} />
-        <Route path="/me" element={<MyDetails />} /><Route path="/invoices" element={<Invoices />} /><Route path="/invoices/:id" element={<InvoicePage />} />
+        <Route path="/leads" element={<Leads />} /><Route path="/me" element={<MyDetails />} /><Route path="/invoices" element={<Invoices />} /><Route path="/invoices/:id" element={<InvoicePage />} />
         <Route path="/agencies" element={<Agencies />} /><Route path="/agencies/:id" element={<AgencyPage />} />
         <Route path="/brands" element={<Brands />} /><Route path="/brands/:id" element={<BrandPage />} />
         <Route path="/products" element={<Products />} /><Route path="/products/:id" element={<Products />} />

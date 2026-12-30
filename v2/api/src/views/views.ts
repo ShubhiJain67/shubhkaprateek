@@ -10,6 +10,7 @@ import { readProducts, visibleProductIds } from "../modules/products.ts";
 import { readReels } from "../modules/reels.ts";
 import { getAgency, pocsOf } from "../modules/agencies.ts";
 import { readInvoices } from "../modules/invoices.ts";
+import { readLeads } from "../modules/leads.ts";
 import { CONCEPT_LABEL, isOpen } from "../domain/concept-flow.ts";
 
 const addDays = (d: string, n: number) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
@@ -51,6 +52,7 @@ export const views = router()
       late_deals: deals.filter(d => d.stage.late),
       new_deals: deals.filter(d => d.status === "new"),
       waiting_product: deals.filter(d => d.stage.stage === "waiting_product"),
+      reply_first: await readLeads(db, "l.status = 'open'"),   // brands / agencies waiting on a reply, most important first
       files_to_share: deals.filter(d => d.stage.delivered && !d.handover_via),   // posted, but the brand hasn't got the content files yet
       payments_due: due,
       money: { this_month: money?.received ?? 0, pending: money?.pending ?? 0 },
