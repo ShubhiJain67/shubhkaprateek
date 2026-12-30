@@ -77,7 +77,25 @@ export async function ingest(db: Db, v: z.infer<typeof Item>) {
   const log = async (at: string, text: string) => { await logEvent(db, { on: { type: "lead", id }, at, text }); for (const [t, x] of linked) await logEvent(db, { on: { type: t, id: x }, at, text }); };
   if (later(v.their_at, old?.last_their_at) || (!old && v.their_at)) await log(v.their_at!, dmText({ ...(old ?? {}), ...(row as any) } as any) + (v.their_text && v.summary ? ` — “${v.their_text.slice(0, 200)}”` : ""));
   if (later(v.our_at, old?.last_our_at)) await log(v.our_at!, `💬 We replied on Instagram to ${v.name}${v.our_text ? `: “${v.our_text.slice(0, 200)}”` : ""}`);
-  return { lead_id: id, status, new_message: fresh, needs_approval: !old?.approved_at };
+  const linkedNow = !old?.approved_at ? await autoLink(db, id) : null;
+  return { lead_id: id, status, new_message: fresh, needs_approval: !old?.approved_at && !linkedNow, linked: !!linkedNow };
+}
+
+/** a lead whose brand / agency is already in the dashboard (and needs no new deal) is linked straight away — nothing to approve */
+async function autoLink(db: Db, id: number) {
+  const l = await db.first<LeadRow & { proposal: string | null; approved_at: string | null }>("SELECT * FROM leads WHERE id = ?", id);
+  if (!l || l.approved_at) return null;
+  const p: ProposalT = l.proposal ? JSON.parse(l.proposal) : {};
+  if (!p.agency && !p.brand) return null;   // nothing to match on
+  const ag = p.agency ? await db.first<{ id: number }>("SELECT id FROM agencies WHERE name = ? OR (? IS NOT NULL AND lower(instagram) = lower(?))", p.agency.name.trim(), handleOf(p.agency.instagram), handleOf(p.agency.instagram)) : null;
+  const br = p.brand ? await db.first<{ id: number }>("SELECT id FROM brands WHERE lower(name) = lower(?)", p.brand.name.trim()) : null;
+  if ((p.agency && !ag) || (p.brand && !br)) return null;   // something new would be made → you approve
+  // the deal it's about: their open deal (newest), else their latest deal
+  const deal = br ? await db.first<{ id: number }>("SELECT id FROM deals WHERE brand_id = ? ORDER BY (status IN ('new','confirmed','hold')) DESC, updated_at DESC LIMIT 1", br.id)
+    : ag ? await db.first<{ id: number }>("SELECT id FROM deals WHERE agency_id = ? ORDER BY (status IN ('new','confirmed','hold')) DESC, updated_at DESC LIMIT 1", ag.id) : null;
+  if (p.brief && !deal) return null;   // a real brief and no deal yet → you approve the new deal
+  await db.update("leads", id, { agency_id: ag?.id ?? null, brand_id: br?.id ?? null, deal_id: deal?.id ?? null, approved_at: now(), updated_at: now() });
+  return { agency_id: ag?.id ?? null, brand_id: br?.id ?? null, deal_id: deal?.id ?? null };
 }
 
 /** you approved a lead: make what it proposes (agency, brand, POCs, company details, a New deal for a real brief) and write the history */
@@ -123,6 +141,11 @@ export const leads = router()
     await db.update("leads", id, { ...v, updated_at: now() }); return c.json((await readLeads(db, "l.id = ?", id))[0]);
   })
   .get("/:id/history", async c => c.json(await historyOf(c.var.db, { type: "lead", id: idParam(c) })))
+  .post("/relink", async c => {   // link every waiting lead whose brand / agency already exists
+    const db = c.var.db, ids = await db.all<{ id: number }>("SELECT id FROM leads WHERE approved_at IS NULL"); let n = 0;
+    for (const { id } of ids) if (await autoLink(db, id)) n++;
+    return c.json({ linked: n, still_to_approve: ids.length - n });
+  })
   .post("/:id/approve", async c => {   // only you: makes the agency / brand / POCs / deal the lead proposes
     if (c.var.db.actor !== "you") throw new AppError("Only Shubhi approves leads", 403);
     const id = idParam(c), lead = await c.var.db.first<{ created_by: string | null }>("SELECT created_by FROM leads WHERE id = ?", id);

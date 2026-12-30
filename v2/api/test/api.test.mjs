@@ -265,6 +265,13 @@ test("deliverables with their own charges become separate invoice lines", async 
   assert.equal(inv2.lines.length, 2, "the rest of the fee gets its own line"); assert.equal(inv2.subtotal, 12000);
 });
 
+test("a lead for a brand that already has a deal is linked straight away — nothing to approve", async () => {
+  const r = ok(await t.api("POST", "/leads/ingest", { items: [{ thread_key: "t-existing", name: "Legend of Toys team", kind: "collab", priority: 4, summary: "Asking for an update", their_at: new Date().toISOString(), brand: { name: "legend of toys" } }] })).results[0];
+  assert.equal(r.linked, true); assert.equal(r.needs_approval, false);
+  const l = ok(await t.api("GET", "/leads")).find(x => x.id === r.lead_id); assert.ok(l.deal_id && l.brand_id && l.approved_at);
+  const n = ok(await t.api("POST", "/leads/relink")); assert.equal(typeof n.linked, "number");
+});
+
 test("can't post without a link, and a deal can't close with a posted piece missing its link", async () => {
   const d = ok(await t.api("POST", "/deals", { brand: "Link Check Co", deliverables: [{ kind: "story", qty: 1 }], needs_product: false }), 201);
   ok(await t.api("POST", `/deals/${d.id}/move`, { to: "confirmed" }));

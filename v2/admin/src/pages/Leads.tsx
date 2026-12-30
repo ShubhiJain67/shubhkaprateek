@@ -60,11 +60,12 @@ export function LeadRow({ l }: { l: Lead }) {
   return <div className="item" style={{ alignItems: "flex-start" }}>
     <span style={{ minWidth: 0, flex: 1 }}>
       <span className="main-t">{"🔥".repeat(Math.max(0, l.priority - 3))}{l.name}</span> {chatLink(l)}
+      {" "}{l.approved_at ? <span className="pill" style={{ background: "#e6effc", color: "#2b5797" }}>🔄 Update</span> : <span className="pill" style={{ background: "#fde8e4", color: "#a33a2f" }}>🆕 New lead</span>}
       {" "}<span className="pill">{LEAD_KIND[l.kind] || l.kind}</span>{l.folder && l.folder !== "primary" && <span className="pill">📥 {FOLDER[l.folder]}</span>}<ByAI by={l.created_by} /><br />
       {l.summary && <span className="small">{l.summary}</span>}
       {l.last_their_text && <><br /><span className="sub">“{l.last_their_text.slice(0, 160)}{l.last_their_text.length > 160 ? "…" : ""}”</span></>}<br />
       <span className="sub">{l.last_their_at ? `they wrote ${fmtDay(l.last_their_at)} ${fmtTime(l.last_their_at)}` : ""}
-        {l.approved_at && <> · ✅ approved</>}{l.agency_id && <> · <Link to={`/agencies/${l.agency_id}`}>🏢 {l.agency}</Link></>}{l.brand_id && <> · <Link to={`/brands/${l.brand_id}`}>🏷️ {l.brand}</Link></>}{l.deal_id && <> · <Link to={`/deals/${l.deal_id}`}>🤝 deal</Link></>}</span>
+{l.agency_id && <> · <Link to={`/agencies/${l.agency_id}`}>🏢 {l.agency}</Link></>}{l.brand_id && <> · <Link to={`/brands/${l.brand_id}`}>🏷️ {l.brand}</Link></>}{l.deal_id && <> · <Link to={`/deals/${l.deal_id}`}>🤝 deal</Link></>}</span>
       <Proposal l={l} />
       <LeadHistory id={l.id} />
     </span>
@@ -79,8 +80,11 @@ export function LeadRow({ l }: { l: Lead }) {
 
 export function Leads() {
   const [tab, setTab] = useState("open"); const { data, error } = useGet<Lead[]>(`/leads?status=${tab}`);
+  const fresh = (data || []).filter(l => !l.approved_at), updates = (data || []).filter(l => l.approved_at);
   return <Page title="📩 Leads" sub={<p className="muted small" style={{ margin: 0 }}>Nothing is added to your brands, agencies or deals until you press ✅ Approve. Found every day at 8 PM in the Instagram inbox (Primary, General, Requests, Hidden requests) — without opening unread chats.</p>}>
     <div className="tabs">{[["open", "Waiting on us"], ["followed_up", "Followed up"], ["dismissed", "Not a collab"]].map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}</div>
-    {!data ? <Loading error={error} /> : <Card>{data.length ? <div className="list">{data.map(l => <LeadRow key={l.id} l={l} />)}</div> : <Empty>Nothing here.</Empty>}</Card>}
+    {!data ? <Loading error={error} /> : <>
+      <Card title={`🆕 New leads · ${fresh.length}`}>{fresh.length ? <div className="list">{fresh.map(l => <LeadRow key={l.id} l={l} />)}</div> : <Empty>No new brands or agencies here.</Empty>}</Card>
+      <Card title={`🔄 Updates on things already in your dashboard · ${updates.length}`}>{updates.length ? <div className="list">{updates.map(l => <LeadRow key={l.id} l={l} />)}</div> : <Empty>No updates.</Empty>}</Card></>}
   </Page>;
 }
