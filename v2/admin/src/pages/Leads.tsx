@@ -88,7 +88,7 @@ export function Status({ l }: { l: Lead }) {
 export function LeadRow({ l }: { l: Lead }) {
   const s = l.last_step;
   return <Link to={`/leads/${l.id}`} className="chatrow">
-    <span className="cr-main"><b>{l.name}</b>
+    <span className="cr-main"><b>{l.platform === "email" ? "✉️ " : l.platform && l.platform !== "instagram" ? "📱 " : ""}{l.name}</b>
       <span className="cr-last">{s ? <>{s.side === "us" ? "You: " : s.side === "note" ? "Note: " : ""}{s.summary.replace(/^Preview: /, "")}</> : l.summary || l.last_their_text || ""}</span></span>
     <span className="cr-side"><Status l={l} /><small>{since(s?.at || l.last_their_at)}</small></span>
   </Link>;
@@ -112,10 +112,10 @@ export function LeadPage() {
   const closed = l.stage === "declined" || l.stage === "not_relevant", f = l.facts;
   const what = l.ball === "reply_needed" ? `They're waiting for your reply (${l.days ? `${l.days} day${l.days > 1 ? "s" : ""}` : "today"}).`
     : l.ball === "follow_up_due" ? `You wrote last — no answer for ${l.days} days. Send a follow-up.` : l.ball === "waiting" ? "You replied. Waiting for them." : closed ? "Closed." : l.stage === "converted" ? "This is in your deals." : "";
-  const tid = /^\d{6,}$/.test(l.thread_key) ? l.thread_key : null;
+  const tid = /^\d{6,}$/.test(l.thread_key) ? l.thread_key : null, gmail = l.platform === "email" && l.thread_key.startsWith("email:") ? l.thread_key.slice(6) : null;
   const terms = [f.fee != null && `₹${f.fee.toLocaleString("en-IN")}`, f.deliverables?.length && dels(f.deliverables), f.deadline && `by ${fmtDay(f.deadline)}`, f.product && "they send a product"].filter(Boolean);
   return <Page title={l.name} back={{ to: "/leads", label: "Chats" }}
-    actions={tid ? <a className="btn main" href={`https://www.instagram.com/direct/t/${tid}/`} target="_blank" rel="noopener">Open in Instagram ↗</a> : l.handle ? <a className="btn" href={`https://www.instagram.com/${l.handle.replace(/^@/, "")}/`} target="_blank" rel="noopener">{l.handle} ↗</a> : null}>
+    actions={gmail ? <a className="btn main" href={`https://mail.google.com/mail/u/0/#all/${gmail}`} target="_blank" rel="noopener">Open in Gmail ↗</a> : tid ? <a className="btn main" href={`https://www.instagram.com/direct/t/${tid}/`} target="_blank" rel="noopener">Open in Instagram ↗</a> : l.handle ? <a className="btn" href={`https://www.instagram.com/${l.handle.replace(/^@/, "")}/`} target="_blank" rel="noopener">{l.handle} ↗</a> : null}>
     <Card><div className="chat-top"><Status l={l} /> <span>{what}</span></div>
       {terms.length > 0 && <p className="small" style={{ margin: "6px 0 0" }}><b>Talked about:</b> {terms.join(" · ")}</p>}
       <div className="row" style={{ marginTop: 10 }}>

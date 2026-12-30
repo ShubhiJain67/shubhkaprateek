@@ -392,6 +392,9 @@ test("conversations: steps of intent → reply needed / follow up 3 & 7 days →
   const w = ok(await t.api("POST", "/leads", { name: "Sugar Cosmetics (WhatsApp)", channel: "whatsapp", kind: "paid", first: { at: ago(2), side: "them", intent: "brief", summary: "Shared a brief on WhatsApp" } }), 201);
   assert.equal(w.ball, "reply_needed"); assert.equal(w.platform, "whatsapp");
   ok(await t.api("POST", `/leads/${w.id}/steps`, { steps: [{ at: ago(3), side: "note", intent: "other", summary: "Call with their PR team", channel: "call" }] }));
+  // an email conversation (Gmail thread) is a chat too
+  const em = ok(await t.call("POST", "/api/v1/leads/ingest", { items: [{ platform: "email", thread_key: "email:18c2f0a1b2", folder: "inbox", name: "Nykaa (email)", kind: "paid", steps: [{ at: ago(1), side: "them", intent: "brief", summary: "Emailed a brief for 2 reels", channel: "email" }] }] }, { "X-Actor": "job" })).results[0];
+  l = ok(await t.api("GET", "/leads")).find(x => x.id === em.lead_id); assert.equal(l.platform, "email"); assert.equal(l.ball, "reply_needed");
   // the job logs its run
   ok(await t.call("POST", "/api/v1/job-runs", { started_at: ago(0.01), finished_at: new Date().toISOString(), summary: "2 updates · 1 new lead", details: [{ lead_id: r.lead_id, name: "Chai Point", action: "update", steps: ["They countered ₹10k"] }] }, { "X-Actor": "job" }), 201);
   today = ok(await t.api("GET", "/views/today")); assert.equal(today.last_run.summary, "2 updates · 1 new lead");

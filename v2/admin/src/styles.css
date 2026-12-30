@@ -186,3 +186,10 @@ a.item:hover { border-color: var(--accent); }
 .b-us { background: #fde3d9; justify-self: end; margin-left: auto; border-bottom-right-radius: 4px; }
 .b-note { background: transparent; border: 1px dashed var(--line); margin: 0 auto; font-style: italic; }
 .add-note { margin-top: 10px; flex-wrap: nowrap; } .add-note input { flex: 1; }
+/* charts */
+.viz .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.viz .legend i, .viz .tip i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.viz .tip { position: absolute; top: 0; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 13px; box-shadow: 0 4px 14px rgba(0,0,0,.08); pointer-events: none; white-space: nowrap; display: grid; gap: 2px; }
+.barlist { display: grid; gap: 8px; } .bl-row { display: grid; grid-template-columns: minmax(80px, 38%) 1fr auto; gap: 8px; align-items: center; font-size: 13px; }
+.bl-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .bl-track { height: 10px; } .bl-bar { display: block; height: 10px; border-radius: 0 4px 4px 0; }
+.bl-val { font-size: 13px; }

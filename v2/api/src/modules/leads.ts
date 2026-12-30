@@ -100,7 +100,9 @@ async function syncStatus(db: Db, id: number) {
 
 const Poc = z.object({ name: zText(80).min(1), role: opt(zText(80)), phone: opt(zText(40)), email: opt(zText(120)), instagram: opt(zText(200)) });
 const Item = z.object({
-  thread_key: zText(120).min(1), name: zText(120).min(1), handle: opt(zText(200)), folder: opt(z.enum(["primary", "general", "requests", "hidden"])),
+  // email chats: platform "email", thread_key "email:<Gmail thread id>", folder "inbox"
+  platform: z.enum(["instagram", "email"]).default("instagram"),
+  thread_key: zText(120).min(1), name: zText(120).min(1), handle: opt(zText(200)), folder: opt(z.enum(["primary", "general", "requests", "hidden", "inbox"])),
   kind: z.enum(KINDS).default("other"), priority: z.number().int().min(1).max(5).default(2), summary: opt(zText(600)),
   their_at: opt(z.string().datetime()), their_text: opt(zText(1000)), our_at: opt(z.string().datetime()), our_text: opt(zText(1000)),
   // as many details as can be found (profile bio, website contact page): website, general email / phone go on a "Team" POC
@@ -148,7 +150,7 @@ export async function ingest(db: Db, v: z.infer<typeof Item>) {
   row.status = status;
   let id: number;
   if (old) { await db.update("leads", old.id, row); id = old.id; }
-  else id = await db.insert("leads", { platform: "instagram", thread_key: v.thread_key, ...row, last_their_at: row.last_their_at ?? null, last_their_text: row.last_their_text ?? null, created_at: now() });
+  else id = await db.insert("leads", { platform: v.platform, thread_key: v.thread_key, ...row, last_their_at: row.last_their_at ?? null, last_their_text: row.last_their_text ?? null, created_at: now() });
   // every new message — theirs or our reply — is logged on the lead, and (once approved) on what it's linked to
   const linked = (old?.approved_at ? [["agency", old.agency_id], ["brand", old.brand_id], ["deal", old.deal_id]] : []).filter(([, x]) => x) as [Entity, number][];
   const log = async (at: string, text: string) => { await logEvent(db, { on: { type: "lead", id }, at, text }); for (const [t, x] of linked) await logEvent(db, { on: { type: t, id: x }, at, text }); };

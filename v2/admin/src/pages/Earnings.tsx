@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { api, useGet } from "../api";
 import { Act, Card, Loading, Page, fmtDay, rupees, todayIso, useToast } from "../ui/ui";
 import type { Earning } from "../types";
+import { BarList, StackedMonths } from "../ui/charts";
 
 const SRC: Record<string, string> = { fee: "💼 Fees", product: "📦 Product worth", affiliate: "💰 Affiliate", amazon: "🛒 Amazon", other: "➕ Other" };
 const RANGES: [string, string, () => [string, string]][] = [
@@ -18,6 +19,7 @@ export function Earnings() {
   return <Page title="Earnings" actions={<div className="row">{RANGES.map(([k, t]) => <button key={k} className={`chip${range === k ? " on" : ""}`} onClick={() => setRange(k)}>{t}</button>)}</div>}>
     <div className="stats"><div className="stat"><b>{rupees(data.total)}</b><span>total</span></div><div className="stat"><b>{rupees(data.received)}</b><span>received</span></div><div className="stat"><b>{rupees(data.pending)}</b><span>still to come</span></div>
       {data.by_source.map((s: any) => <div key={s.key} className="stat"><b>{rupees(s.received + s.pending)}</b><span>{SRC[s.key]}{s.pending ? ` · ${rupees(s.pending)} pending` : ""}</span></div>)}</div>
+    <MonthChart lines={data.lines} range={range} />
     <div className="cols"><div className="stack">
       <Card title="Lines" right={<select value={src} onChange={e => setSrc(e.target.value)} style={{ width: "auto" }}><option value="all">Everything</option>{Object.entries(SRC).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>}>
         <div className="tablebox"><table className="table"><thead><tr><th>Day</th><th>What</th><th>From</th><th>₹</th><th>Status</th></tr></thead><tbody>{lines.slice(0, 400).map(l => <tr key={l.id}>
@@ -30,8 +32,7 @@ export function Earnings() {
         {amazonMonths.length > 0 && <Card title="Amazon payouts">{amazonMonths.sort().map(m => <div key={m} className="row between"><span>{m} · {rupees(data.lines.filter((l: Earning) => l.batch === "amazon:" + m).reduce((t: number, l: Earning) => t + l.amount, 0))}</span>
           <Act className="ok" run={() => api("POST", `/earnings/amazon/${m}/receive`, {})} done="Marked paid">Paid out ✓</Act></div>)}</Card>}
         <AddOther />
-        <Card title="By month">{data.by_month.map((m: any) => <div key={m.key} className="between"><span>{m.key}</span><b>{rupees(m.received + m.pending)}</b></div>)}</Card>
-        <Card title="Top brands">{data.by_brand.slice(0, 12).map((m: any) => <div key={m.key} className="between"><span>{m.key}</span><b>{rupees(m.received + m.pending)}</b></div>)}</Card>
+        <Card title="Top brands"><BarList rows={data.by_brand.filter((m: any) => m.key !== "—").slice(0, 10).map((m: any) => ({ label: m.key, value: m.received + m.pending, sub: m.pending ? `${rupees(m.pending)} still to come` : undefined }))} /></Card>
       </div></div>
   </Page>;
 }
@@ -55,4 +56,20 @@ function AddOther() {
     <input placeholder="What for" value={d.label} onChange={e => setD({ ...d, label: e.target.value })} />
     <Act className="main" run={async () => { await api("POST", "/earnings", { ...d, amount: Number(d.amount.replace(/[^\d]/g, "")) || 0, status: "received" }); setD({ ...d, amount: "", label: "" }); }} done="Added">Add (received)</Act>
   </div></Card>;
+}
+
+/** money per month, stacked by where it came from (fees, product worth, affiliate, Amazon, other) */
+function MonthChart({ lines, range }: { lines: Earning[]; range: string }) {
+  const keys = Object.keys(SRC), data: Record<string, Record<string, { received: number; pending: number }>> = {};
+  for (const l of lines) { const m = l.earned_on.slice(0, 7); const d = ((data[m] ||= {})[l.source] ||= { received: 0, pending: 0 }); if (l.status === "received") d.received += l.amount; else if (l.status === "pending") d.pending += l.amount; }
+  let have = Object.keys(data).sort(); if (!have.length) return null;
+  if (range === "all" || range === "year") {   // every month from the first one to now, gaps included, at most the last 18
+    const end = todayIso().slice(0, 7), out: string[] = []; let [yy, mm] = have[0].split("-").map(Number);
+    while (`${yy}-${String(mm).padStart(2, "0")}` <= (have[have.length - 1] > end ? have[have.length - 1] : end)) { out.push(`${yy}-${String(mm).padStart(2, "0")}`); if (++mm > 12) { mm = 1; yy++; } }
+    have = out.slice(-18);
+  }
+  const labels = Object.fromEntries(keys.map(k => [k, SRC[k].replace(/^\S+\s/, "")]));
+  return <Card title="📊 Money per month" right={<span className="muted small">hover a month for the split · includes what's still to come</span>}>
+    <StackedMonths months={have} keys={keys} labels={labels} data={data} />
+  </Card>;
 }
