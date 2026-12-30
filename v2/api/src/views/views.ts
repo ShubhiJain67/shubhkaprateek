@@ -20,7 +20,7 @@ async function dealList(db: Db, where = "1 = 1", ...args: unknown[]) {
     FROM deals d JOIN brands b ON b.id = d.brand_id LEFT JOIN agencies a ON a.id = d.agency_id WHERE ${where} ORDER BY d.updated_at DESC`, ...args);
   const stages = await stagesFor(db, rows);
   const next = await db.all<{ deal_id: number; d: string }>(`SELECT deal_id, MIN(COALESCE(post_on, shoot_on)) AS d FROM concepts WHERE deal_id IS NOT NULL AND status NOT IN ('posted','dropped') GROUP BY deal_id`);
-  return rows.map(d => ({ id: d.id, brand_id: d.brand_id, brand: d.brand, logo: d.logo_key ? `/media/${d.logo_key}` : null, type: d.type, package: d.package, fee: d.fee, status: d.status, agency_id: d.agency_id, agency: d.agency, paid_by: d.paid_by,
+  return rows.map(d => ({ id: d.id, brand_id: d.brand_id, brand: d.brand, logo: d.logo_key ? `/media/${d.logo_key}` : null, type: d.type, package: d.package, fee: d.fee, status: d.status, agency_id: d.agency_id, agency: d.agency, paid_by: d.paid_by, handover_via: d.handover_via,
     stage: stages.get(d.id)!, post_by: d.post_by, payment_due: d.payment_due, next_date: next.find(n => n.deal_id === d.id)?.d ?? d.post_by, updated_at: d.updated_at, created_at: d.created_at }));
 }
 
@@ -51,6 +51,7 @@ export const views = router()
       late_deals: deals.filter(d => d.stage.late),
       new_deals: deals.filter(d => d.status === "new"),
       waiting_product: deals.filter(d => d.stage.stage === "waiting_product"),
+      files_to_share: deals.filter(d => d.stage.delivered && !d.handover_via),   // posted, but the brand hasn't got the content files yet
       payments_due: due,
       money: { this_month: money?.received ?? 0, pending: money?.pending ?? 0 },
     });

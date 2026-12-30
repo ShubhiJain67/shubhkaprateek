@@ -17,7 +17,8 @@ export interface DealRow {
   product_dispatched_at: string | null; product_received_at: string | null; return_product: number; returned_at: string | null; collab_added_at: string | null;
   shoot_by: string | null; post_by: string | null; payment_due: string | null; brief_script: string | null; brief_rules: string | null;
   email: string | null; instagram: string | null; message: string | null; notes: string | null; show_in_kit: number; kit_views: string | null;
-  pitched_reel_id: number | null; pitch_stats: string | null; agency_id: number | null; paid_by: "brand" | "agency"; agency_cut: number | null; created_at: string; updated_at: string;
+  pitched_reel_id: number | null; pitch_stats: string | null; agency_id: number | null; paid_by: "brand" | "agency"; agency_cut: number | null;
+  handover_via: "drive" | "whatsapp" | "email" | "instagram" | "not_required" | null; handover_url: string | null; handover_at: string | null; created_at: string; updated_at: string;
 }
 
 /** everything needed to work out a deal's stage, for one deal or many (one query each) */
@@ -81,6 +82,7 @@ const DealFields = z.object({
   shoot_by: opt(zDay), post_by: opt(zDay), payment_due: opt(zDay), brief_script: opt(zText(20000)), brief_rules: opt(zText(5000)),
   email: opt(zText(120)), instagram: opt(zText(200)), message: opt(zText(4000)), notes: opt(zText(4000)), show_in_kit: z.boolean().optional(), kit_views: opt(zText(20)),
   agency_id: opt(z.number().int()), paid_by: z.enum(["brand", "agency"]).optional(), agency_cut: opt(zMoney),
+  handover_via: opt(z.enum(["drive", "whatsapp", "email", "instagram", "not_required"])), handover_url: opt(z.string().trim().url().max(1000)), handover_at: opt(zDay),   // content files for the brand
   deliverables: z.array(Deliverable).max(30).optional(), items: z.array(Item).max(30).optional(),
   poc_ids: z.array(z.number().int()).max(20).optional(),   // the people on this deal: its brand's POCs and its agency's
   contacts: z.array(Contact).max(10).optional(),            // new people → added as the brand's POCs and put on the deal
@@ -149,13 +151,16 @@ export const deals = router()
     return c.json(await getDeal(db, id), 201);
   })
   .patch("/:id", async c => {
-    const id = idParam(c), v = await body(c, DealFields.partial()), db = c.var.db; await getDeal(db, id);
+    const id = idParam(c), v = await body(c, DealFields.partial()), db = c.var.db; const before = await getDeal(db, id);
+    if (v.handover_via === "drive" && !(v.handover_url ?? before.handover_url)) throw new AppError("Paste the Google Drive link");
     await checkAgency(db, v);
     const cols = scalarCols(v); if (v.brand) cols.brand_id = await brandIdFor(db, v.brand);
     await db.update("deals", id, { ...cols, updated_at: now() }); await tidyAgency(db, id); await saveLists(db, id, v);
     const d = await getDeal(db, id); await syncFee(db, d);
     if (v.deliverables) await syncOwedConcepts(db, id);
     if ("product_received_at" in v || "return_product" in v || v.items) await productWorth(db, d);
+    if (v.handover_via && v.handover_via !== before?.handover_via) await logEvent(db, { on: { type: "deal", id }, text: v.handover_via === "not_required" ? "📤 Content files: not needed"
+      : `📤 Content files shared on ${({ drive: "Google Drive", whatsapp: "WhatsApp", email: "email", instagram: "Instagram" } as const)[v.handover_via]}${v.handover_url ? " · " + v.handover_url : ""}` });
     if (["show_in_kit", "kit_views"].some(k => k in v)) await bustPublic(c.env);
     return c.json(d);
   })

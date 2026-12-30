@@ -25,7 +25,8 @@ export interface Deal {
   id: number; brand_id: number; status: DealStatus; hold_from: DealStatus | null; type: DealType; source: string | null; package: string | null; fee: number | null; affiliate_pct: number | null;
   requires_approval: number; needs_product: number; product_dispatched_at: string | null; product_received_at: string | null; return_product: number; returned_at: string | null; collab_added_at: string | null;
   shoot_by: string | null; post_by: string | null; payment_due: string | null; brief_script: string | null; brief_rules: string | null; email: string | null; instagram: string | null; message: string | null; notes: string | null;
-  show_in_kit: number; kit_views: string | null; pitched_reel_id: number | null; agency_id: number | null; paid_by: "brand" | "agency"; agency_cut: number | null; created_at: string; updated_at: string;
+  show_in_kit: number; kit_views: string | null; pitched_reel_id: number | null; agency_id: number | null; paid_by: "brand" | "agency"; agency_cut: number | null;
+  handover_via: "drive" | "whatsapp" | "email" | "instagram" | "not_required" | null; handover_url: string | null; handover_at: string | null; created_at: string; updated_at: string;
 }
 export interface Agency { id: number; name: string; website: string | null; instagram: string | null; notes: string | null; legal_name?: string | null; address?: string | null; gstin?: string | null; billing_email?: string | null; deals?: number; pocs?: number; created_at: string }
 export interface Poc { id: number; brand_id: number | null; agency_id: number | null; name: string; role: string | null; phone: string | null; email: string | null; instagram: string | null; notes: string | null }

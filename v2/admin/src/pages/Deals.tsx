@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, useGet } from "../api";
-import { Act, Card, ConceptPill, Empty, Ext, History, KV, Loading, MOVE_BTN, Owed, Page, StagePill, TYPE, KIND, clean, fmtDay, rupees, useDraft, useToast } from "../ui/ui";
+import { todayIso, Act, Card, ConceptPill, Empty, Ext, History, KV, Loading, MOVE_BTN, Owed, Page, StagePill, TYPE, KIND, clean, fmtDay, rupees, useDraft, useToast } from "../ui/ui";
 import { DealRow } from "./Today";
 import type { Agency, Concept, Contact, DealItem, DealListItem, DealView, Deliverable, Kind, Package, Poc } from "../types";
 import { PocLinks } from "./Pocs";
@@ -157,6 +157,7 @@ export function DealPage() {
               ["Their message", d.message], ["Our notes", d.notes]]} />}
         </Card>
         <DealMoney v={v} />
+        <DealHandover v={v} />
         <DealInvoices v={v} />
         <DealTerms v={v} />
       </div>
@@ -209,6 +210,30 @@ function ReceiveForm({ id, due }: { id: number; due: number }) {
     <input placeholder="UPI / bank ref" value={ref} onChange={e => setRef(e.target.value)} style={{ width: 130 }} />
     <Act className="ok" disabled={!n || n > due} run={() => api("POST", `/earnings/${id}/receive`, { amount: n, ref: ref || null, at: new Date(day + "T12:00:00+05:30").toISOString() })}
       done={n < due ? `💸 Part payment saved — ${rupees(due - n)} still due` : "💸 Payment received"}>{n && n < due ? "Received part" : "Received"}</Act></span>;
+}
+
+const VIA: Record<string, string> = { drive: "📁 Google Drive", whatsapp: "💬 WhatsApp", email: "✉️ Email", instagram: "📸 Instagram", not_required: "🚫 Not needed" };
+/** how the brand gets the content files for their own use */
+function DealHandover({ v }: { v: DealView }) {
+  const d = v.deal, toast = useToast(); const [edit, setEdit] = useState(!d.handover_via);
+  const [via, setVia] = useState(d.handover_via || ""), [url, setUrl] = useState(d.handover_url || ""), [at, setAt] = useState(d.handover_at || todayIso());
+  const save = async (to: string) => {
+    if (to === "drive" && !/^https?:\/\//.test(url.trim())) return toast("Paste the Google Drive link first");
+    await api("PATCH", `/deals/${d.id}`, { handover_via: to, handover_url: to === "drive" ? url.trim() : null, handover_at: to === "not_required" ? null : at || null }); setEdit(false);
+  };
+  const delivered = v.stage.delivered || d.status === "closed";
+  return <Card title="📤 Content files for the brand" tone={delivered && !d.handover_via ? "warn" : undefined} right={!edit && <button onClick={() => setEdit(true)}>✏️ Change</button>}>
+    {!edit && d.handover_via ? <p style={{ margin: 0 }}>{VIA[d.handover_via]}{d.handover_url && <> · <Ext href={d.handover_url}>Open folder ↗</Ext> <button className="ghost" onClick={() => { navigator.clipboard?.writeText(d.handover_url!); toast("🔗 Copied"); }}>Copy link</button></>}
+      {d.handover_at && d.handover_via !== "not_required" ? <span className="muted small"> · shared {fmtDay(d.handover_at, true)}</span> : null}</p>
+    : <div className="stack">
+      {delivered && !d.handover_via && <p className="small" style={{ margin: 0 }}>Content is posted — have you shared the files with them?</p>}
+      <div className="row">{Object.entries(VIA).map(([k, label]) => <button key={k} type="button" className={via === k ? "main" : ""} onClick={() => { setVia(k); if (k !== "drive") save(k).catch(x => toast("⚠ " + x.message)); }}>{label}</button>)}</div>
+      {via === "drive" && <div className="row"><input placeholder="Paste the Google Drive folder link" value={url} onChange={e => setUrl(e.target.value)} style={{ flex: 1, minWidth: 220 }} />
+        <input type="date" value={at} onChange={e => setAt(e.target.value)} style={{ width: 160 }} /><Act className="main" run={() => save("drive")} done="Saved">Save</Act></div>}
+      {via && via !== "drive" && via !== "not_required" && <div className="row small"><span className="muted">Shared on</span><input type="date" value={at} onChange={e => setAt(e.target.value)} style={{ width: 160 }} /><Act run={() => save(via)} done="Saved">Update date</Act></div>}
+      {d.handover_via && <button type="button" className="ghost" onClick={() => setEdit(false)}>Cancel</button>}
+    </div>}
+  </Card>;
 }
 
 function DealInvoices({ v }: { v: DealView }) {

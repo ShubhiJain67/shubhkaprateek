@@ -35,6 +35,7 @@ export function Today() {
     {sec("🎥 To shoot (next 7 days)", data.shoot, "shoot")}
     {sec("📅 To post (next 7 days)", data.post.filter((c: Concept) => !data.overdue.some((o: Concept) => o.id === c.id)))}
     {data.new_deals.length > 0 && <Card title={`📩 New enquiries · ${data.new_deals.length}`}><div className="list">{data.new_deals.map((d: DealListItem) => <DealRow key={d.id} d={d} />)}</div></Card>}
+    {data.files_to_share?.length > 0 && <Card title={`📤 Posted — share the content files · ${data.files_to_share.length}`}><div className="list">{data.files_to_share.map((d: DealListItem) => <DealRow key={d.id} d={d} />)}</div></Card>}
     {data.waiting_product.length > 0 && <Card title="📦 Waiting for the product"><div className="list">{data.waiting_product.map((d: DealListItem) => <DealRow key={d.id} d={d} />)}</div></Card>}
     {data.payments_due.length > 0 && <Card title="💸 Payments to collect"><table className="table"><tbody>{data.payments_due.map((e: Earning) =>
       <tr key={e.id}><td><Link to={`/deals/${e.deal_id}`}>{e.brand}</Link></td><td>{rupees(e.amount)}</td><td className="muted">{e.due_on ? `due ${fmtDay(e.due_on)}` : "no due date"}</td></tr>)}</tbody></table></Card>}

@@ -200,6 +200,15 @@ test("invoices: draft from a deal → issue gives the next number in the financi
   assert.equal(ok(await t.api("GET", `/views/deals/${d.id}`)).invoices.length, 3);
 });
 
+test("content files for the brand: a Drive link, or sent another way, or not needed", async () => {
+  const d = ok(await t.api("POST", "/deals", { brand: "Handover Co" }), 201);
+  assert.equal((await t.api("PATCH", `/deals/${d.id}`, { handover_via: "drive" })).status, 400, "Drive needs its link");
+  ok(await t.api("PATCH", `/deals/${d.id}`, { handover_via: "drive", handover_url: "https://drive.google.com/drive/folders/abc", handover_at: "2026-12-30" }));
+  const v = ok(await t.api("GET", `/views/deals/${d.id}`)); assert.equal(v.deal.handover_via, "drive"); assert.ok(v.history.some(h => /Google Drive/.test(h.text)));
+  ok(await t.api("PATCH", `/deals/${d.id}`, { handover_via: "whatsapp", handover_url: null }));
+  assert.equal(ok(await t.api("GET", `/deals/${d.id}`)).handover_url, null);
+});
+
 test("can't post without a link, and a deal can't close with a posted piece missing its link", async () => {
   const d = ok(await t.api("POST", "/deals", { brand: "Link Check Co", deliverables: [{ kind: "story", qty: 1 }], needs_product: false }), 201);
   ok(await t.api("POST", `/deals/${d.id}/move`, { to: "confirmed" }));
