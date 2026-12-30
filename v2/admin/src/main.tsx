@@ -11,7 +11,7 @@ import { Content, ConceptPage } from "./pages/Content";
 import { Brands, BrandPage } from "./pages/Brands";
 import { Agencies, AgencyPage } from "./pages/Agencies";
 import { Invoices, InvoicePage, MyDetails } from "./pages/Invoices";
-import { Leads, JobRuns } from "./pages/Leads";
+import { Leads, JobRuns, LeadPage } from "./pages/Leads";
 import { Activity } from "./pages/Activity";
 import { Products } from "./pages/Products";
 import { Categories } from "./pages/Categories";
@@ -30,7 +30,7 @@ function Login({ onIn }: { onIn: () => void }) {
   </form>;
 }
 
-const NAV: [string, string, string][] = [["", "🏠 Today", ""], ["calendar", "📅 Calendar", ""], ["leads", "💬 Conversations", "Work"], ["deals", "🤝 Deals", ""], ["content", "🎬 Content", ""], ["earnings", "💰 Earnings", ""], ["invoices", "🧾 Invoices", ""], ["me", "👤 My details", ""],
+const NAV: [string, string, string][] = [["", "🏠 Today", ""], ["calendar", "📅 Calendar", ""], ["leads", "💬 Chats", "Work"], ["deals", "🤝 Deals", ""], ["content", "🎬 Content", ""], ["earnings", "💰 Earnings", ""], ["invoices", "🧾 Invoices", ""], ["me", "👤 My details", ""],
   ["agencies", "🏢 Agencies", ""], ["brands", "🏷️ Brands", "Catalogue"], ["products", "🛍 Products", ""], ["categories", "🗂 Categories", ""], ["reels", "🎞 Reels", ""], ["mediakit", "📄 Media kit", "Pages"], ["activity", "🧾 Who added what", ""], ["settings", "⚙️ Settings", ""]];
 
 function Shell() {
@@ -53,7 +53,7 @@ function Shell() {
         <Route path="/calendar" element={<Calendar />} />
         <Route path="/deals" element={<Deals />} /><Route path="/deals/new" element={<NewDeal />} /><Route path="/deals/:id" element={<DealPage />} />
         <Route path="/content" element={<Content />} /><Route path="/content/:id" element={<ConceptPage />} />
-        <Route path="/leads" element={<Leads />} /><Route path="/leads/runs" element={<JobRuns />} /><Route path="/activity" element={<Activity />} /><Route path="/me" element={<MyDetails />} /><Route path="/invoices" element={<Invoices />} /><Route path="/invoices/:id" element={<InvoicePage />} />
+        <Route path="/leads" element={<Leads />} /><Route path="/leads/runs" element={<JobRuns />} /><Route path="/leads/:id" element={<LeadPage />} /><Route path="/activity" element={<Activity />} /><Route path="/me" element={<MyDetails />} /><Route path="/invoices" element={<Invoices />} /><Route path="/invoices/:id" element={<InvoicePage />} />
         <Route path="/agencies" element={<Agencies />} /><Route path="/agencies/:id" element={<AgencyPage />} />
         <Route path="/brands" element={<Brands />} /><Route path="/brands/:id" element={<BrandPage />} />
         <Route path="/products" element={<Products />} /><Route path="/products/:id" element={<Products />} />

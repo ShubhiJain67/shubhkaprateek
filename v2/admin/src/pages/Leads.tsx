@@ -2,9 +2,9 @@
 // Reply needed = they wrote last · Follow up = we wrote last, no answer for 3 days (again at 7) · Approve / Convert moves it into brands / deals, chat included.
 import { useState } from "react";
 import { TYPE } from "../ui/ui";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { api, useGet } from "../api";
-import { Act, ByAI, Card, Empty, Loading, Page, fmtDay, fmtTime, nowLocal } from "../ui/ui";
+import { Act, Card, Empty, Loading, Page, fmtDay, fmtTime } from "../ui/ui";
 
 export interface Lead { id: number; thread_key: string; handle: string | null; name: string; folder: string | null; kind: string; priority: number; summary: string | null;
   last_their_at: string | null; last_their_text: string | null; last_our_at: string | null; status: "open" | "followed_up" | "dismissed";
@@ -16,7 +16,6 @@ export interface Lead { id: number; thread_key: string; handle: string | null; n
     brand?: { name: string; instagram?: string | null; website?: string | null; email?: string | null; phone?: string | null } | null;
     brief?: { type: string; fee?: number | null; deliverables?: { kind: string; qty: number }[] } | null } | null }
 export const LEAD_KIND: Record<string, string> = { paid: "💰 Paid", barter: "🎁 Barter", collab: "🤝 Collab", ugc: "📹 UGC", pr: "📦 PR", shoutout: "📢 Shoutout", campaign: "📣 Campaign", rate_ask: "💬 Asked rates", other: "✉️ Other" };
-const FOLDER: Record<string, string> = { primary: "Primary", general: "General", requests: "Request", hidden: "Hidden request" };
 
 /** what Approve will create — you check it, change it, then approve */
 function Proposal({ l }: { l: Lead }) {
@@ -42,17 +41,6 @@ function Proposal({ l }: { l: Lead }) {
   </div>;
 }
 
-/** 💬 opens the Instagram chat (thread id known) — else 👤 their profile — else a search for the name. Opening a chat marks it seen. */
-function chatLink(l: Lead) {
-  const tid = /^\d{6,}$/.test(l.thread_key) ? l.thread_key : (l.thread_key.match(/\/direct\/t\/(\d+)/) || [])[1];
-  const h = l.handle?.replace(/^@/, "");
-  return <span className="small">
-    {tid && <a href={`https://www.instagram.com/direct/t/${tid}/`} target="_blank" rel="noopener" title="Opens the chat — it will show as seen">💬 Open chat</a>}
-    {tid && h ? " · " : ""}{h && <a href={`https://www.instagram.com/${h}/`} target="_blank" rel="noopener">👤 @{h}</a>}
-    {!tid && !h && <a href={`https://www.instagram.com/direct/inbox/`} target="_blank" rel="noopener" title={`Find "${l.name}" in your inbox`}>💬 Find in inbox</a>}
-  </span>;
-}
-
 export const INTENT: Record<string, string> = { enquiry: "👋 Enquiry", brief: "📝 Brief shared", rates_asked: "❓ Asked rates", rates_sent: "💸 Sent rates", counter: "↔️ Counter-offer", agreed: "🤝 Agreed",
   details: "📇 Details shared", product_shipped: "📦 Product shipped", content_sent: "🎬 Content sent", feedback: "💬 Feedback", payment: "💰 Payment", follow_up: "🔁 Follow-up", declined: "🚫 Declined", other: "✉️ Message" };
 const SIDE: Record<string, string> = { them: "They", us: "We", note: "Note" };
@@ -69,10 +57,6 @@ export function BallPill({ l }: { l: Lead }) {
   if (l.ball === "waiting") return <span className="pill ball-w">⏳ Waiting on them · {ago(l.days)}</span>;
   return null;
 }
-const StagePill = ({ l }: { l: Lead }) => l.stage === "converted" ? <span className="pill" style={{ background: "#e3f4ea", color: "#1f7a4c" }}>✅ In dashboard</span>
-  : l.stage === "declined" ? <span className="pill">❌ Declined</span> : l.stage === "not_relevant" ? <span className="pill">💤 Not relevant</span>
-  : l.proposal && (l.proposal.agency || l.proposal.brand || l.proposal.brief) ? <span className="pill" style={{ background: "#fde8e4", color: "#a33a2f" }}>🆕 New lead</span> : <span className="pill">💬 Enquiry</span>;
-
 export function Facts({ f }: { f?: Lead["facts"] }) {
   if (!f || (f.fee == null && !f.deliverables?.length && !f.deadline && !f.product)) return null;
   return <div className="facts">{f.fee != null && <span>₹{f.fee.toLocaleString("en-IN")}</span>}{f.deliverables?.length ? <span>🎬 {dels(f.deliverables)}</span> : null}
@@ -91,61 +75,73 @@ export function StepList({ steps, showLead }: { steps: Step[]; showLead?: boolea
   </div>)}</div>;
 }
 
-/** add a step by hand: something said on WhatsApp / email / a call, or a note */
-function AddStep({ id }: { id: number }) {
-  const [v, setV] = useState({ side: "them", intent: "other", summary: "", channel: "whatsapp", at: nowLocal(), fee: "", deadline: "", product: false });
-  const save = () => api("POST", `/leads/${id}/steps`, { steps: [{ side: v.side, intent: v.side === "note" ? "other" : v.intent, summary: v.summary.trim(), channel: v.channel,
-    at: new Date(v.at + ":00+05:30").toISOString(), fee: v.fee ? Math.round(+v.fee) : null, deadline: v.deadline || null, product: v.product || null }] })
-    .then(() => setV({ ...v, summary: "", fee: "", deadline: "", product: false }));
-  return <div className="stack add-step" style={{ gap: 6 }}>
-    <div className="row"><select value={v.side} onChange={e => setV({ ...v, side: e.target.value })} style={{ width: "auto" }}><option value="them">They said</option><option value="us">We said</option><option value="note">Note</option></select>
-      {v.side !== "note" && <select value={v.intent} onChange={e => setV({ ...v, intent: e.target.value })} style={{ width: "auto" }}>{Object.entries(INTENT).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>}
-      <select value={v.channel} onChange={e => setV({ ...v, channel: e.target.value })} style={{ width: "auto" }}>{Object.entries(CHANNEL).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
-      <input type="datetime-local" value={v.at} onChange={e => setV({ ...v, at: e.target.value })} style={{ width: "auto" }} /></div>
-    <input placeholder="What was said — e.g. They asked for 1 reel + 2 stories by 15 Jan" value={v.summary} maxLength={400} onChange={e => setV({ ...v, summary: e.target.value })} />
-    <div className="row"><input placeholder="₹ amount (optional)" inputMode="numeric" value={v.fee} onChange={e => setV({ ...v, fee: e.target.value })} style={{ width: 160 }} />
-      <label className="small">by <input type="date" value={v.deadline} onChange={e => setV({ ...v, deadline: e.target.value })} style={{ width: "auto" }} /></label>
-      <label className="check"><input type="checkbox" checked={v.product} onChange={e => setV({ ...v, product: e.target.checked })} /> product involved</label>
-      <Act className="main" run={save} disabled={!v.summary.trim()} done="✍️ Added to the conversation">+ Add</Act></div>
-  </div>;
+const since = (iso?: string | null) => { if (!iso) return ""; const m = (Date.now() - Date.parse(iso)) / 6e4;
+  return m < 60 ? `${Math.max(1, Math.round(m))}m` : m < 1440 ? `${Math.round(m / 60)}h` : m < 1440 * 7 ? `${Math.round(m / 1440)}d` : fmtDay(iso); };
+/** one word on what to do: Your turn / Follow up / Waiting / nothing */
+export function Status({ l }: { l: Lead }) {
+  if (l.ball === "reply_needed") return <span className="st st-r">Your turn</span>;
+  if (l.ball === "follow_up_due") return <span className="st st-f">Follow up</span>;
+  if (l.ball === "waiting") return <span className="st st-w">Waiting</span>;
+  return <span className="st">{l.stage === "converted" ? "In deals" : l.stage === "lead" ? "—" : "Closed"}</span>;
+}
+/** a chat in a list — like an inbox row: name, the latest message, how long ago, what to do */
+export function LeadRow({ l }: { l: Lead }) {
+  const s = l.last_step;
+  return <Link to={`/leads/${l.id}`} className="chatrow">
+    <span className="cr-main"><b>{l.name}</b>
+      <span className="cr-last">{s ? <>{s.side === "us" ? "You: " : s.side === "note" ? "Note: " : ""}{s.summary.replace(/^Preview: /, "")}</> : l.summary || l.last_their_text || ""}</span></span>
+    <span className="cr-side"><Status l={l} /><small>{since(s?.at || l.last_their_at)}</small></span>
+  </Link>;
 }
 
-function Conversation({ id }: { id: number }) {
-  const { data } = useGet<Step[]>(`/leads/${id}/steps`), [add, setAdd] = useState(false);
-  return <div className="convo">{data ? <StepList steps={data} /> : <p className="sub">Loading…</p>}
-    <button className="ghost small" onClick={() => setAdd(!add)}>{add ? "▾" : "▸"} Add a step / note (WhatsApp, email, call…)</button>{add && <AddStep id={id} />}</div>;
+/** the chat itself — their messages left, ours right */
+export function Bubbles({ steps }: { steps: Step[] }) {
+  if (!steps.length) return <p className="muted small">Nothing recorded yet.</p>;
+  let day = "";
+  return <div className="bubbles">{[...steps].sort((a, b) => a.at.localeCompare(b.at)).map(s => { const d = fmtDay(s.at), show = d !== day; day = d;
+    return <div key={s.id}>{show && <div className="b-day">{d}</div>}
+      <div className={`bub b-${s.side}`}><div>{s.summary.replace(/^Preview: /, "")}</div>
+        <small>{fmtTime(s.at)}{s.channel !== "instagram" ? ` · ${CHANNEL[s.channel]}` : ""}{s.preview ? " · not read yet" : ""}</small></div></div>; })}</div>;
 }
 
-export function LeadRow({ l, open: start = false }: { l: Lead; open?: boolean }) {
-  const [open, setOpen] = useState(start), canApprove = !l.approved_at && l.stage === "lead" && (l.ready_to_convert || !!(l.proposal && (l.proposal.agency || l.proposal.brand || l.proposal.brief)));
-  const closed = l.stage === "declined" || l.stage === "not_relevant";
-  return <div className="item lead">
-    <div className="lead-body">
-      <span className="main-t">{"🔥".repeat(Math.max(0, l.priority - 3))}{l.name}</span> {chatLink(l)}<br />
-      <span className="pills"><BallPill l={l} /><StagePill l={l} />{l.ready_to_convert && <span className="pill" style={{ background: "#1f8a4c", color: "#fff" }}>🤝 Ready to convert</span>}
-        <span className="pill">{LEAD_KIND[l.kind] || l.kind}</span>{l.platform && l.platform !== "instagram" && <span className="pill">📱 {CHANNEL[l.platform] || l.platform}</span>}
-        {l.folder && l.folder !== "primary" && <span className="pill">📥 {FOLDER[l.folder]}</span>}<ByAI by={l.created_by} /></span>
-      {l.last_step ? <div className="last"><span className="who">{SIDE[l.last_step.side]}</span> {INTENT[l.last_step.intent] || ""} — {l.last_step.summary} <span className="sub">· {fmtDay(l.last_step.at)}{l.last_step.preview ? " · preview only" : ""}</span></div>
-        : l.summary && <div className="small">{l.summary}</div>}
-      <Facts f={l.facts} />
-      <div className="sub">{l.agency_id && <><Link to={`/agencies/${l.agency_id}`}>🏢 {l.agency}</Link> · </>}{l.brand_id && <><Link to={`/brands/${l.brand_id}`}>🏷️ {l.brand}</Link> · </>}{l.deal_id && <><Link to={`/deals/${l.deal_id}`}>🤝 deal</Link> · </>}</div>
-      <button className="ghost small" onClick={() => setOpen(!open)}>{open ? "▾" : "▸"} Conversation{l.steps_count ? ` · ${l.steps_count} steps` : ""}</button>
-      {open && <><Proposal l={l} /><Conversation id={l.id} /></>}
-    </div>
-    <div className="row lead-acts">
-      {canApprove && <Act className="main" run={() => api("POST", `/leads/${l.id}/approve`)} done="✅ Added to your dashboard — the chat moved with it">{l.ready_to_convert ? "🤝 Convert" : "✅ Approve"}</Act>}
-      {!closed && (l.ball === "reply_needed" || l.ball === "follow_up_due") && <Act className="ok" run={() => api("POST", `/leads/${l.id}/followed-up`)} done="Logged — the 3-day clock restarts">✅ Replied / followed up</Act>}
-      {!closed ? <>{l.stage === "lead" && <Act run={() => api("POST", `/leads/${l.id}/outcome`, { outcome: "declined" })} done="Marked declined">❌ Declined</Act>}
-        <Act run={() => api("POST", `/leads/${l.id}/outcome`, { outcome: "not_relevant" })} done="Hidden">💤 Not relevant</Act></>
-        : <Act run={() => api("POST", `/leads/${l.id}/outcome`, { outcome: null })} done="Back in your conversations">↺ Reopen</Act>}
-    </div>
-  </div>;
+export function LeadPage() {
+  const id = Number(useParams().id), { data: all } = useGet<Lead[]>("/leads"), { data: steps } = useGet<Step[]>(`/leads/${id}/steps`);
+  const [note, setNote] = useState(""), [side, setSide] = useState("them"), [deals, setDeals] = useState(false);
+  const l = all?.find(x => x.id === id);
+  if (!l) return <Page title="Chat" back={{ to: "/leads", label: "Chats" }}><Loading /></Page>;
+  const closed = l.stage === "declined" || l.stage === "not_relevant", f = l.facts;
+  const what = l.ball === "reply_needed" ? `They're waiting for your reply (${l.days ? `${l.days} day${l.days > 1 ? "s" : ""}` : "today"}).`
+    : l.ball === "follow_up_due" ? `You wrote last — no answer for ${l.days} days. Send a follow-up.` : l.ball === "waiting" ? "You replied. Waiting for them." : closed ? "Closed." : l.stage === "converted" ? "This is in your deals." : "";
+  const tid = /^\d{6,}$/.test(l.thread_key) ? l.thread_key : null;
+  const terms = [f.fee != null && `₹${f.fee.toLocaleString("en-IN")}`, f.deliverables?.length && dels(f.deliverables), f.deadline && `by ${fmtDay(f.deadline)}`, f.product && "they send a product"].filter(Boolean);
+  return <Page title={l.name} back={{ to: "/leads", label: "Chats" }}
+    actions={tid ? <a className="btn main" href={`https://www.instagram.com/direct/t/${tid}/`} target="_blank" rel="noopener">Open in Instagram ↗</a> : l.handle ? <a className="btn" href={`https://www.instagram.com/${l.handle.replace(/^@/, "")}/`} target="_blank" rel="noopener">{l.handle} ↗</a> : null}>
+    <Card><div className="chat-top"><Status l={l} /> <span>{what}</span></div>
+      {terms.length > 0 && <p className="small" style={{ margin: "6px 0 0" }}><b>Talked about:</b> {terms.join(" · ")}</p>}
+      <div className="row" style={{ marginTop: 10 }}>
+        {!closed && l.ball !== "waiting" && l.ball !== "none" && <Act className="ok" run={() => api("POST", `/leads/${l.id}/followed-up`)} done="Noted — reminder in 3 days if they don't answer">✅ I replied</Act>}
+        {!l.approved_at && !closed && <button className="main" onClick={() => setDeals(!deals)}>➕ Add to deals</button>}
+        {l.deal_id && <Link className="btn" to={`/deals/${l.deal_id}`}>Open deal →</Link>}
+        {!closed ? <Act run={() => api("POST", `/leads/${l.id}/outcome`, { outcome: "declined" })} done="Closed">✖ Not doing this</Act>
+          : <Act run={() => api("POST", `/leads/${l.id}/outcome`, { outcome: null })} done="Reopened">↺ Reopen</Act>}
+      </div>
+      {deals && <div className="convo" style={{ marginTop: 10 }}><Proposal l={l} /><div className="row" style={{ marginTop: 8 }}>
+        <Act className="main" run={() => api("POST", `/leads/${l.id}/approve`).then(() => setDeals(false))} done="Added to your brands and deals">Yes, add it</Act><button onClick={() => setDeals(false)}>Cancel</button></div></div>}
+    </Card>
+    <Card title="Chat">{steps ? <Bubbles steps={steps} /> : <Loading />}
+      <div className="row add-note">
+        <select value={side} onChange={e => setSide(e.target.value)} style={{ width: "auto" }}><option value="them">They said</option><option value="us">I said</option><option value="note">Note</option></select>
+        <input placeholder="Add something from WhatsApp, a call or email…" value={note} onChange={e => setNote(e.target.value)} />
+        <Act className="main" disabled={!note.trim()} run={() => api("POST", `/leads/${l.id}/steps`, { steps: [{ at: new Date().toISOString(), side, intent: "other", summary: note.trim(), channel: side === "note" ? "other" : "whatsapp" }] }).then(() => setNote(""))} done="Added">Add</Act>
+      </div>
+    </Card>
+  </Page>;
 }
 
 /** the last runs of the inbox job, and what each one changed */
 export function LastRun({ r }: { r: JobRun | null | undefined }) {
   if (!r) return <span className="muted small">The inbox job hasn't logged a run yet.</span>;
-  return <span className="small">🤖 Last inbox check: <b>{fmtDay(r.started_at)} {fmtTime(r.started_at)}</b> · {r.summary || "done"} · <Link to="/leads/runs">what it changed →</Link></span>;
+  return <span className="small muted">Inbox last checked <b>{fmtDay(r.started_at)} {fmtTime(r.started_at)}</b> · {r.summary || "done"} · <Link to="/leads/runs">details</Link></span>;
 }
 export interface JobRun { id: number; started_at: string; finished_at: string | null; summary: string | null; notes: string | null; details?: { lead_id?: number | null; name: string; action: string; steps?: string[] }[] }
 export function JobRuns() {
@@ -159,37 +155,36 @@ export function JobRuns() {
   </Page>;
 }
 
-/** add a conversation that started outside Instagram */
+/** add a chat that started outside Instagram */
 function NewConversation({ done }: { done: () => void }) {
-  const [v, setV] = useState({ name: "", handle: "", channel: "whatsapp", kind: "paid", summary: "", first: "" });
-  return <Card title="+ New conversation (WhatsApp, email, call…)"><div className="stack" style={{ gap: 6 }}>
-    <div className="row"><input placeholder="Brand / person" value={v.name} onChange={e => setV({ ...v, name: e.target.value })} />
-      <input placeholder="@instagram (optional)" value={v.handle} onChange={e => setV({ ...v, handle: e.target.value })} />
-      <select value={v.channel} onChange={e => setV({ ...v, channel: e.target.value })} style={{ width: "auto" }}>{Object.entries(CHANNEL).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
-      <select value={v.kind} onChange={e => setV({ ...v, kind: e.target.value })} style={{ width: "auto" }}>{Object.entries(LEAD_KIND).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></div>
-    <input placeholder="What did they say? e.g. Asked for 2 reels for their Holi launch" value={v.first} onChange={e => setV({ ...v, first: e.target.value })} />
-    <div className="row"><Act className="main" disabled={!v.name.trim()} run={() => api("POST", "/leads", { name: v.name.trim(), handle: v.handle || null, channel: v.channel, kind: v.kind, summary: v.first || null,
-      first: v.first.trim() ? { at: new Date().toISOString(), side: "them", intent: "enquiry", summary: v.first.trim() } : undefined }).then(done)} done="Added">Add</Act><button onClick={done}>Cancel</button></div>
+  const [v, setV] = useState({ name: "", channel: "whatsapp", first: "" });
+  return <Card title="Add a chat from WhatsApp, email or a call"><div className="stack" style={{ gap: 6 }}>
+    <div className="row"><input placeholder="Brand or person" value={v.name} onChange={e => setV({ ...v, name: e.target.value })} />
+      <select value={v.channel} onChange={e => setV({ ...v, channel: e.target.value })} style={{ width: "auto" }}><option value="whatsapp">WhatsApp</option><option value="email">Email</option><option value="call">Call</option><option value="other">Other</option></select></div>
+    <input placeholder="What did they say?" value={v.first} onChange={e => setV({ ...v, first: e.target.value })} />
+    <div className="row"><Act className="main" disabled={!v.name.trim()} run={() => api("POST", "/leads", { name: v.name.trim(), channel: v.channel, kind: "other",
+      first: v.first.trim() ? { at: new Date().toISOString(), side: "them", intent: "other", summary: v.first.trim() } : undefined }).then(done)} done="Added">Add</Act><button onClick={done}>Cancel</button></div>
   </div></Card>;
 }
 
-const TABS: [string, string, (l: Lead) => boolean][] = [
-  ["reply", "🔴 Reply needed", l => l.ball === "reply_needed"], ["follow", "🟡 Follow up", l => l.ball === "follow_up_due"], ["waiting", "⏳ Waiting", l => l.ball === "waiting"],
-  ["convert", "🤝 Ready to convert", l => l.ready_to_convert], ["new", "🆕 To approve", l => l.stage === "lead" && !l.approved_at],
-  ["converted", "✅ In dashboard", l => l.stage === "converted"], ["closed", "❌ Declined / 💤", l => l.stage === "declined" || l.stage === "not_relevant"], ["all", "All", () => true]];
-
 export function Leads() {
-  const q = new URLSearchParams(useLocation().search), openId = Number(q.get("open")) || null;
-  const [tab, setTab] = useState(openId ? "all" : "reply"), [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(false), [q, setQ] = useState(""), [more, setMore] = useState(false);
   const { data, error } = useGet<Lead[]>("/leads"), runs = useGet<JobRun[]>("/job-runs?limit=1");
-  const list = (data || []).filter(TABS.find(t => t[0] === tab)![2]).filter(l => !openId || tab !== "all" || l.id === openId || true);
-  const count = (k: string) => (data || []).filter(TABS.find(t => t[0] === k)![2]).length;
-  return <Page title="💬 Conversations" actions={<button className="main" onClick={() => setAdding(true)}>+ Conversation</button>}
-    sub={<div className="stack" style={{ gap: 2 }}><LastRun r={runs.data?.[0]} /><p className="muted small" style={{ margin: 0 }}>Every brand chat in one place, recorded as what was asked, offered and agreed. Reply needed = they wrote last. Follow up = we wrote last and no answer for 3 days (again at 7). Nothing goes into your brands or deals until you press Approve / Convert.</p></div>}>
+  const rows = (data || []).filter(l => !q || l.name.toLowerCase().includes(q.toLowerCase()));
+  const by = (f: (l: Lead) => boolean) => rows.filter(f).sort((a, b) => (b.last_step?.at || "").localeCompare(a.last_step?.at || ""));
+  const turn = by(l => l.ball === "reply_needed"), follow = by(l => l.ball === "follow_up_due").sort((a, b) => b.days - a.days), wait = by(l => l.ball === "waiting"), rest = by(l => l.ball === "none");
+  const Sec = ({ title, hint, list }: { title: string; hint: string; list: Lead[] }) => list.length ? <Card title={`${title} · ${list.length}`}><p className="muted small" style={{ margin: "-6px 0 6px" }}>{hint}</p><div className="chatlist">{list.map(l => <LeadRow key={l.id} l={l} />)}</div></Card> : null;
+  return <Page title="💬 Chats" actions={<button onClick={() => setAdding(true)}>+ Add chat</button>} sub={<LastRun r={runs.data?.[0]} />}>
     {adding && <NewConversation done={() => setAdding(false)} />}
-    <div className="tabs">{TABS.map(([k, label]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{label}{k !== "all" && data ? ` · ${count(k)}` : ""}</button>)}</div>
-    {!data ? <Loading error={error} /> : <Card>{list.length ? <div className="list">{[...list].sort((a, b) => (b.id === openId ? 1 : 0) - (a.id === openId ? 1 : 0) || b.days - a.days || b.priority - a.priority)
-      .map(l => <LeadRow key={l.id} l={l} open={l.id === openId} />)}</div> : <Empty>Nothing here 🎉</Empty>}</Card>}
+    <input placeholder="Search a brand…" value={q} onChange={e => setQ(e.target.value)} style={{ maxWidth: 320 }} />
+    {!data ? <Loading error={error} /> : <>
+      <Sec title="🔴 Your turn" hint="They wrote last — reply to these." list={turn} />
+      <Sec title="🟡 Follow up" hint="You wrote last and they haven't answered for 3+ days." list={follow} />
+      <Sec title="⏳ Waiting on them" hint="You replied recently. Nothing to do yet." list={wait} />
+      {rest.length > 0 && <button className="ghost" onClick={() => setMore(!more)}>{more ? "▾" : "▸"} Closed / in deals · {rest.length}</button>}
+      {more && <Sec title="Closed / in deals" hint="Said no, not relevant, or already in your deals." list={rest} />}
+      {!turn.length && !follow.length && !wait.length && <Empty>Nothing to reply to 🎉</Empty>}
+    </>}
   </Page>;
 }
 
