@@ -129,7 +129,7 @@ export function DealPage() {
   const d = v.deal, st = v.stage, move = (to: string) => api("POST", `/deals/${d.id}/move`, { to });
   const fee = v.earnings.find(e => e.source === "fee");
   const mail = d.email ? `mailto:${d.email}?subject=${encodeURIComponent("Collab with ShubhKaPrateek — " + v.brand.name)}` : "";
-  return <Page title={<>{v.brand.name} <span className="sub">· {d.package || TYPE[d.type]}</span></>} back={{ to: "/deals", label: "Deals" }}
+  return <Page title={<><Link to={`/brands/${v.brand.id}`} className="title-link" title="Open the brand">{v.brand.name} ↗</Link> <span className="sub">· {d.package || TYPE[d.type]}</span></>} back={{ to: "/deals", label: "Deals" }}
     actions={<><StagePill st={st} /><Owed st={st} /></>}
     sub={<div className="row">
       {mail && <a className="btn" href={mail}>✉️ Reply by email</a>}
@@ -151,6 +151,7 @@ export function DealPage() {
         <Card title="The deal" right={!edit && <button onClick={() => setEdit(true)}>✏️ Edit</button>}>
           {edit ? <DealForm initial={toForm(v)} saveLabel="Save deal" onCancel={() => setEdit(false)} onSave={async b => { await api("PATCH", `/deals/${d.id}`, b); setEdit(false); }} />
             : <KV rows={[["Type", TYPE[d.type]], ["Package", d.package], ["Fee", d.fee ? rupees(d.fee) : "Barter"], ["Charges", v.deliverables.filter(x => x.rate).map(x => `${x.kind === "other" ? x.label || "Other" : `${x.qty} × ${x.kind}`} · ${rupees(+x.rate!)}${x.kind !== "other" && x.qty > 1 ? " each" : ""}`).join("\n")], ["Affiliate", d.affiliate_pct != null ? `💰 ${d.affiliate_pct}%` : ""],
+              ["Brand", <Link to={`/brands/${v.brand.id}`}>🏷️ {v.brand.name} — all deals, money, chats →</Link>],
               ["Agency", v.agency && <><Link to={`/agencies/${v.agency.id}`}>🏢 {v.agency.name}</Link> · {d.paid_by === "agency" ? "they pay us" : "brand pays us"} · cut {d.agency_cut != null ? rupees(d.agency_cut) : "not told"}</>],
               ["Who reached out", d.source], ["Email", d.email && <a href={`mailto:${d.email}`}>{d.email}</a>], ["Instagram", d.instagram], ["Approval", d.requires_approval ? "Brand approves before posting" : "No approval needed"],
               ["Shoot by", d.shoot_by && fmtDay(d.shoot_by, true)], ["Post by", d.post_by && fmtDay(d.post_by, true)], ["Payment due", d.payment_due && fmtDay(d.payment_due, true)],
